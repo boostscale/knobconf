@@ -2,6 +2,14 @@
 //
 // The knobs of {{ spec_name }}, with the runtime that reads and writes their
 // values. Include it as a module with include!.
+
+pub use self::__knobconf::*;
+
+// The items, in a module of their own, so that one attribute keeps the items a
+// crate does not use from warning. Its name starts with "__", which no enum of
+// the spec does.
+#[allow(dead_code)]
+mod __knobconf {
 {% for e in enums %}
 
 #[doc = {{ e.doc }}]
@@ -54,4 +62,4 @@ pub fn entries() -> &'static [&'static dyn EntryBase] {
     &__ENTRIES
 }
 
-{{ runtime }}
+{{ runtime }}}

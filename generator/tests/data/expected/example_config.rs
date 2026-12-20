@@ -3,6 +3,14 @@
 // The knobs of example.knobs.toml, with the runtime that reads and writes their
 // values. Include it as a module with include!.
 
+pub use self::__knobconf::*;
+
+// The items, in a module of their own, so that one attribute keeps the items a
+// crate does not use from warning. Its name starts with "__", which no enum of
+// the spec does.
+#[allow(dead_code)]
+mod __knobconf {
+
 #[doc = "The values of [`CACHE_MODE`]."]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Mode {
@@ -207,7 +215,6 @@ impl Value for ::std::string::String {
 
 // Returns whether `s` matches -?(0|[1-9][0-9]*), followed by
 // (\.[0-9]+)?([eE][-+]?[0-9]+)? if `real`.
-#[allow(dead_code)]
 fn is_number(s: &str, real: bool) -> bool {
     let bytes = s.as_bytes();
     let mut i = 0;
@@ -438,4 +445,5 @@ pub fn builder() -> KnobsBuilder {
     KnobsBuilder {
         values: ::std::collections::HashMap::new(),
     }
+}
 }

@@ -137,7 +137,6 @@ impl Value for ::std::string::String {
 
 // Returns whether `s` matches -?(0|[1-9][0-9]*), followed by
 // (\.[0-9]+)?([eE][-+]?[0-9]+)? if `real`.
-#[allow(dead_code)]
 fn is_number(s: &str, real: bool) -> bool {
     let bytes = s.as_bytes();
     let mut i = 0;
