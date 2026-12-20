@@ -102,6 +102,48 @@ aarch64, and Windows on x86_64. To run another, such as a local build, set
 `-Dknobconf.executable=<path>` for Maven or `-DKNOBCONF_EXECUTABLE=<path>` for
 CMake. Snapshot versions always need this, because they are not published.
 
+## Building
+
+The Java and C++ builds run the locally built CLI, so build it first.
+
+### CLI
+
+Requires Rust 1.88 or later.
+
+```
+cargo build --manifest-path cli/Cargo.toml
+```
+
+This writes `cli/target/debug/knobconf`, the CLI the other builds use. Add
+`--release` for an optimized binary in `cli/target/release/knobconf`.
+
+### Java
+
+Requires JDK 11 or later and Maven 3.6.3 or later.
+
+```
+mvn -f java/pom.xml install
+```
+
+This installs `knobconf-runtime` and `knobconf-maven-plugin` into the local
+Maven repository. The CLI binaries are not installed, so a project using this
+build sets `-Dknobconf.executable=<path to cli/target/debug/knobconf>`.
+
+### C++
+
+Requires CMake 3.24 or later and a C++17 compiler.
+
+```
+cmake -S cpp -B cpp/build
+cmake --build cpp/build
+ctest --test-dir cpp/build
+```
+
+The runtime is header-only, so this build only builds and runs its tests. To
+use a local checkout from another project, declare it with
+`FetchContent_Declare(knobconf SOURCE_DIR <path to knobconf> SOURCE_SUBDIR cpp)`
+and set `-DKNOBCONF_EXECUTABLE=<path to cli/target/debug/knobconf>`.
+
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE).
