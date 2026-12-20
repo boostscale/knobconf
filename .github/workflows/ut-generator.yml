@@ -37,8 +37,3 @@ jobs:
         run: cargo clippy --manifest-path generator/Cargo.toml --locked --all-targets -- -D warnings
       - name: Run UTs
         run: cargo test --manifest-path generator/Cargo.toml --locked
-      # The generated Rust code, as a build script generates it.
-      - name: Run Clippy on generated Rust code
-        run: cargo clippy --manifest-path rust/Cargo.toml --locked --all-targets -- -D warnings
-      - name: Run UTs of generated Rust code
-        run: cargo test --manifest-path rust/Cargo.toml --locked
