@@ -81,7 +81,7 @@
             <phase>generate-test-sources</phase>
             <configuration>
               <sources>
-                <source>${project.basedir}/../../cli/tests/data/expected</source>
+                <source>${project.basedir}/../../generator/tests/data/expected</source>
               </sources>
             </configuration>
           </execution>
@@ -92,9 +92,9 @@
         <artifactId>maven-surefire-plugin</artifactId>
         <configuration>
           <systemPropertyVariables>
-            <!-- The tests run the locally built CLI, so run `cargo build` in cli/ first. -->
-            <knobconf.cli>${project.basedir}/../../cli/target/debug/knobconf</knobconf.cli>
-            <knobconf.testData>${project.basedir}/../../cli/tests/data</knobconf.testData>
+            <!-- The tests run the locally built CLI, so run `cargo build` in generator/ first. -->
+            <knobconf.cli>${project.basedir}/../../generator/target/debug/knobconf</knobconf.cli>
+            <knobconf.testData>${project.basedir}/../../generator/tests/data</knobconf.testData>
           </systemPropertyVariables>
         </configuration>
       </plugin>

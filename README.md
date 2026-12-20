@@ -16,6 +16,9 @@ prefix = "app."
 namespace = "app::config"
 header = "app/Config.h"
 
+[rust]
+file = "app_config.rs"
+
 [java]
 class = "com.example.app.AppConfig"
 
@@ -65,6 +68,41 @@ config::Knobs updated = knobs.toBuilder().set(config::THREADS, 8).build();
 std::unordered_map<std::string, std::string> map = updated.toMap();   // {app.threads: 8}
 ```
 
+### Rust
+
+At build time, a build script generates `app_config.rs`, with its runtime,
+into Cargo's `OUT_DIR`. knobconf runs there as a library, so there is no CLI
+to install:
+
+```toml
+[build-dependencies]
+knobconf = { version = "<version>", default-features = false }
+```
+
+```rust
+// build.rs
+fn main() {
+    knobconf::cargo::generate("knobs/app.knobs.toml").unwrap();
+}
+```
+
+For a snapshot version, which crates.io does not hold, depend on the crate
+from git instead: `knobconf = { git = "https://github.com/boostscale/knobconf", rev = "<commit>", default-features = false }`.
+
+At run time:
+
+```rust
+mod config {
+    include!(concat!(env!("OUT_DIR"), "/app_config.rs"));
+}
+
+let knobs = config::parse(&conf)?;             // Err on an unknown key or an invalid value.
+let threads: i32 = knobs.get(&config::THREADS);  // 4 if unset.
+
+let updated = knobs.to_builder().set(&config::THREADS, 8).build();
+let map = updated.to_map();                    // {"app.threads": "8"}
+```
+
 ### Java
 
 At build time, the Maven plugin generates `AppConfig.java` into
@@ -112,22 +150,24 @@ among its plugin repositories. Both cover Linux and macOS on x86_64 and
 aarch64, and Windows on x86_64.
 
 To run another CLI, such as a local build, set `-DKNOBCONF_EXECUTABLE=<path>`
-for CMake or `-Dknobconf.executable=<path>` for Maven.
+for CMake or `-Dknobconf.executable=<path>` for Maven. Rust needs no CLI,
+because its build script runs knobconf as a library.
 
 ## Building
 
-The C++ and Java builds run the locally built CLI, so build it first.
+The C++ and Java builds run the locally built CLI, so build it first. The Rust
+build runs knobconf from source.
 
 ### CLI
 
 Requires Rust 1.88 or later.
 
 ```
-cargo build --manifest-path cli/Cargo.toml
+cargo build --manifest-path generator/Cargo.toml
 ```
 
-This writes `cli/target/debug/knobconf`, the CLI the other builds use. Add
-`--release` for an optimized binary in `cli/target/release/knobconf`.
+This writes `generator/target/debug/knobconf`, the CLI the other builds use. Add
+`--release` for an optimized binary in `generator/target/release/knobconf`.
 
 ### C++
 
@@ -142,8 +182,19 @@ ctest --test-dir cpp/build
 The C++ side is a CMake module, so this build only builds and runs its tests. To
 use a local checkout from another project, declare it with
 `FetchContent_Declare(knobconf SOURCE_DIR <path to knobconf>/cpp)` and set
-`-DKNOBCONF_EXECUTABLE=<path to cli/target/debug/knobconf>`, because a
+`-DKNOBCONF_EXECUTABLE=<path to generator/target/debug/knobconf>`, because a
 checkout has no `bin/`.
+
+### Rust
+
+```
+cargo test --manifest-path rust/Cargo.toml
+```
+
+This tests the generated Rust code: `rust/` is a crate whose build script
+generates the CLI's example spec with knobconf as a library. To use a local
+checkout from another project, depend on it with
+`knobconf = { path = "<path to knobconf>/cli", default-features = false }`.
 
 ### Java
 
@@ -154,7 +205,7 @@ mvn -f java/pom.xml install
 ```
 
 This installs `knobconf-maven-plugin` into the local Maven repository. The CLI binaries are not installed, so a project using this
-build sets `-Dknobconf.executable=<path to cli/target/debug/knobconf>`.
+build sets `-Dknobconf.executable=<path to generator/target/debug/knobconf>`.
 
 ## License
 

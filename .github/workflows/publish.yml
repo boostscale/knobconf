@@ -10,9 +10,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# Publishes the version in VERSION: knobconf-maven-plugin and knobconf-cli
-# (the CLI binary of each platform) to Maven Central, and the CMake package
-# knobconf-cmake.tar.gz to GitHub Releases.
+# Publishes the version in VERSION: the CMake package knobconf-cmake.tar.gz to
+# GitHub Releases, the knobconf crate to crates.io, and knobconf-maven-plugin
+# and knobconf-cli (the CLI binary of each platform) to Maven Central.
 
 name: Publish Package
 
@@ -57,8 +57,8 @@ jobs:
           RUSTFLAGS: ${{ matrix.rustflags }}
         run: |
           rustup target add ${{ matrix.target }}
-          cargo build --manifest-path cli/Cargo.toml --locked --release --target ${{ matrix.target }}
-          exe=cli/target/${{ matrix.target }}/release/knobconf
+          cargo build --manifest-path generator/Cargo.toml --locked --release --target ${{ matrix.target }}
+          exe=generator/target/${{ matrix.target }}/release/knobconf
           if [ -f "$exe.exe" ]; then exe="$exe.exe"; fi
           mkdir -p bin
           cp "$exe" bin/knobconf-${{ matrix.platform }}.exe
@@ -89,7 +89,7 @@ jobs:
           merge-multiple: true
       # The Maven plugin tests run the locally built CLI.
       - name: Build CLI
-        run: cargo build --manifest-path cli/Cargo.toml --locked
+        run: cargo build --manifest-path generator/Cargo.toml --locked
       - name: Set up Java / Maven environment
         uses: actions/setup-java@v4
         with:
@@ -106,6 +106,25 @@ jobs:
           MAVEN_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
           MAVEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_SIGNING_KEY_PASSWORD }}
+
+  # Publishes the knobconf crate to crates.io. A snapshot version is skipped,
+  # because crates.io keeps every version for good; snapshot users depend on
+  # the crate from git instead.
+  publish-rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish crate
+        run: |
+          set -euo pipefail
+          version=$(bash .github/workflows/scripts/check-version.sh)
+          if [[ "$version" == *-SNAPSHOT ]]; then
+            echo "Skipping crates.io for snapshot version $version"
+          else
+            cargo publish --manifest-path generator/Cargo.toml --locked
+          fi
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
 
   # Packs knobconf-cmake.tar.gz, the CMake package that holds the CLI for each
   # platform.
@@ -142,9 +161,10 @@ jobs:
 
   # Publishes the CMake package to the GitHub release "v<version>": a
   # pre-release that each publish of a snapshot version replaces, or a release.
-  # Waits for publish-java, so a failed Maven publish leaves no GitHub release.
+  # Waits for the other publish jobs, so a failed publish leaves no GitHub
+  # release.
   github-release:
-    needs: [ publish-java, package-cpp ]
+    needs: [ package-cpp, publish-rust, publish-java ]
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -12,7 +12,7 @@
 # limitations under the License.
 
 # Prints the notes of a GitHub release of knobconf, in Markdown: how to use
-# this version from CMake and from Maven.
+# this version from CMake, Cargo and Maven.
 #
 # Usage: release-notes.sh <version> <SHA-256 of knobconf-cmake.tar.gz> <commit>
 
@@ -26,6 +26,8 @@ repo=https://github.com/boostscale/knobconf
 tag=v$version
 if [[ "$version" == *-SNAPSHOT ]]; then
   intro="The latest snapshot of knobconf $version, built from $commit. Each snapshot publish replaces it."
+  # crates.io has no snapshots, so a snapshot comes from git at its commit.
+  crate="{ git = \"$repo\", rev = \"$commit\", default-features = false }"
   plugin_repository='
 <!-- Snapshots of the plugin come from the Central snapshot repository. -->
 <pluginRepositories>
@@ -44,6 +46,7 @@ The package has no fixed hash, because each snapshot publish replaces it. A buil
 "
 else
   intro="knobconf $version, built from $commit."
+  crate="{ version = \"$version\", default-features = false }"
   plugin_repository=""
   url_hash="
   URL_HASH SHA256=$sha256"
@@ -69,6 +72,28 @@ knobconf_generate(app_knobs SPEC app.knobs.toml)
 target_link_libraries(app PRIVATE app_knobs)
 \`\`\`
 $cmake_note
+## Rust
+
+A build script generates the Rust module of a spec, with its runtime, into \`OUT_DIR\`. The spec names the file in its \`[rust]\` table, here \`app_config.rs\`.
+
+\`\`\`toml
+[build-dependencies]
+knobconf = $crate
+\`\`\`
+
+\`\`\`rust
+// build.rs
+fn main() {
+    knobconf::cargo::generate("knobs/app.knobs.toml").unwrap();
+}
+\`\`\`
+
+\`\`\`rust
+mod config {
+    include!(concat!(env!("OUT_DIR"), "/app_config.rs"));
+}
+\`\`\`
+
 ## Java
 
 The Maven plugin generates the Java class of a spec, with its runtime, into \`target/generated-sources/knobconf\`. There is no runtime dependency to add.

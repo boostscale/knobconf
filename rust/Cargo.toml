@@ -1,0 +1,11 @@
+# Tests the generated Rust code as a project uses it: knobconf generates it in a
+# build script, and the crate includes it as a module.
+[package]
+name = "knobconf-rust-test"
+version = "0.0.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[build-dependencies]
+knobconf = { path = "../generator", default-features = false }

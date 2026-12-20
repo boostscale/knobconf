@@ -17,6 +17,7 @@ pub struct Spec {
     _version: i64,
     pub prefix: String,
     pub cpp: Option<CppOptions>,
+    pub rust: Option<RustOptions>,
     pub java: Option<JavaOptions>,
     #[serde(rename = "knob")]
     pub knobs: Vec<Knob>,
@@ -28,6 +29,13 @@ pub struct Spec {
 pub struct CppOptions {
     pub namespace: String,
     pub header: String,
+}
+
+/// The `[rust]` table of a spec.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RustOptions {
+    pub file: String,
 }
 
 /// The `[java]` table of a spec.
@@ -85,7 +93,15 @@ pub enum Value {
 
 /// The names of the generated runtime types, which an enum declared next to
 /// them cannot take.
-const RESERVED_ENUM_NAMES: [&str; 5] = ["Entry", "EntryBase", "Error", "Knobs", "Type"];
+const RESERVED_ENUM_NAMES: [&str; 7] = [
+    "Entry",
+    "EntryBase",
+    "Error",
+    "Knobs",
+    "KnobsBuilder",
+    "Type",
+    "Value",
+];
 
 const SEGMENT: &str = "[a-z][A-Za-z0-9]*";
 const IDENTIFIER: &str = "[A-Za-z_][A-Za-z0-9_]*";
@@ -114,6 +130,9 @@ pub fn parse(text: &str) -> Result<Spec> {
     );
     if let Some(cpp) = &spec.cpp {
         check_cpp(cpp).context("[cpp]")?;
+    }
+    if let Some(rust) = &spec.rust {
+        check_relative_path(&rust.file, ".rs").context("[rust]: file")?;
     }
     if let Some(java) = &spec.java {
         ensure!(
@@ -167,14 +186,19 @@ fn check_cpp(cpp: &CppOptions) -> Result<()> {
         "namespace '{}' must be identifiers separated by '::'",
         cpp.namespace
     );
+    check_relative_path(&cpp.header, ".h").context("header")
+}
+
+/// Checks that `path` is a relative path of [A-Za-z0-9_.-] segments separated
+/// by '/', ending with `extension`.
+fn check_relative_path(path: &str, extension: &str) -> Result<()> {
     ensure!(
-        matches(r"[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*\.h", &cpp.header)
-            && !cpp
-                .header
+        matches(r"[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*", path)
+            && path.ends_with(extension)
+            && !path
                 .split('/')
                 .any(|segment| segment == "." || segment == ".."),
-        "header '{}' must be a relative path of [A-Za-z0-9_.-] segments separated by '/', ending with '.h'",
-        cpp.header
+        "'{path}' must be a relative path of [A-Za-z0-9_.-] segments separated by '/', ending with '{extension}'"
     );
     Ok(())
 }
@@ -318,7 +342,11 @@ mod tests {
             ),
             (
                 format!("{HEADER}[cpp]\nnamespace = \"a\"\nheader = \"../a.h\"\n[[knob]]\n{ok}"),
-                "header '../a.h'",
+                "'../a.h' must be a relative path",
+            ),
+            (
+                format!("{HEADER}[rust]\nfile = \"config.txt\"\n[[knob]]\n{ok}"),
+                "[rust]: file: 'config.txt' must be a relative path",
             ),
             (
                 format!("{HEADER}[java]\nclass = \"Configs\"\n[[knob]]\n{ok}"),

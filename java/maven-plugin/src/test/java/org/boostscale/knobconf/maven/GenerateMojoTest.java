@@ -37,7 +37,7 @@ public class GenerateMojoTest {
 
   @Test
   public void testGenerateAddsSourceRoot() throws Exception {
-    assertTrue(CLI.canExecute(), "Build the CLI first: cargo build in cli/, missing " + CLI);
+    assertTrue(CLI.canExecute(), "Build the CLI first: cargo build in generator/, missing " + CLI);
     GenerateMojo mojo = mojo(new File(TEST_DATA, "example.knobs.toml"));
     mojo.execute();
     Path generated = mojo.outputDirectory.toPath().resolve("org/example/ExampleConfig.java");

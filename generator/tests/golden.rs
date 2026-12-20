@@ -11,7 +11,7 @@ use knobconf::{Lang, generate, spec};
 fn test_golden() {
     let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
     let spec = spec::parse(&fs::read_to_string(data.join("example.knobs.toml")).unwrap()).unwrap();
-    for lang in [Lang::Cpp, Lang::Java] {
+    for lang in [Lang::Cpp, Lang::Rust, Lang::Java] {
         let output = generate(&spec, "example.knobs.toml", lang).unwrap();
         let expected = data.join("expected").join(&output.path);
         if std::env::var_os("KNOBCONF_UPDATE_GOLDEN").is_some() {

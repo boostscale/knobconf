@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@v4
       # The tests generate their header with the locally built CLI.
       - name: Build CLI
-        run: cargo build --manifest-path cli/Cargo.toml --locked
+        run: cargo build --manifest-path generator/Cargo.toml --locked
       - name: Build C++ tests
         run: |
           cmake -S cpp -B cpp/build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=${{ matrix.compiler }}

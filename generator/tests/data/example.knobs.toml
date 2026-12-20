@@ -5,6 +5,9 @@ prefix = "example."
 namespace = "example::config"
 header = "example/Config.h"
 
+[rust]
+file = "example_config.rs"
+
 [java]
 class = "org.example.ExampleConfig"
 

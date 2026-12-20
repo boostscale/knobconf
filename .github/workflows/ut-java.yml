@@ -40,6 +40,6 @@ jobs:
           cache: 'maven'
       # The Maven plugin tests run the locally built CLI.
       - name: Build CLI
-        run: cargo build --manifest-path cli/Cargo.toml --locked
+        run: cargo build --manifest-path generator/Cargo.toml --locked
       - name: Run UTs
         run: mvn --batch-mode -f java/pom.xml verify

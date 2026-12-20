@@ -1,5 +1,6 @@
 target/
 build/
+cmake-build-*/
 .idea/
 .vscode/
 *.iml

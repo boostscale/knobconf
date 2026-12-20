@@ -32,17 +32,17 @@ if(PROJECT_IS_TOP_LEVEL)
   # built CLI unless KNOBCONF_EXECUTABLE names another.
   if(NOT KNOBCONF_EXECUTABLE)
     set(KNOBCONF_EXECUTABLE
-        ${CMAKE_CURRENT_SOURCE_DIR}/../cli/target/debug/knobconf)
+        ${CMAKE_CURRENT_SOURCE_DIR}/../generator/target/debug/knobconf)
     if(NOT EXISTS ${KNOBCONF_EXECUTABLE})
       message(
         FATAL_ERROR
-          "Build the CLI first: cargo build in cli/, missing ${KNOBCONF_EXECUTABLE}"
+          "Build the CLI first: cargo build in generator/, missing ${KNOBCONF_EXECUTABLE}"
       )
     endif()
   endif()
   knobconf_generate(
     example_knobs SPEC
-    ${CMAKE_CURRENT_SOURCE_DIR}/../cli/tests/data/example.knobs.toml)
+    ${CMAKE_CURRENT_SOURCE_DIR}/../generator/tests/data/example.knobs.toml)
 
   include(FetchContent)
   FetchContent_Declare(

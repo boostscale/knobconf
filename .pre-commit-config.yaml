@@ -21,8 +21,8 @@ repos:
       - id: rustfmt
         name: rustfmt
         language: system
-        entry: cargo fmt --manifest-path cli/Cargo.toml
-        files: ^cli/.*\.rs$
+        entry: bash -c 'cargo fmt --manifest-path generator/Cargo.toml && cargo fmt --manifest-path rust/Cargo.toml'
+        files: ^(generator|rust)/.*\.rs$
         pass_filenames: false
 
       - id: spotless-apply

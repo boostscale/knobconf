@@ -15,6 +15,9 @@ prefix = "app."
 namespace = "app::config"
 header = "app/Config.h"
 
+[rust]
+file = "app_config.rs"
+
 [java]
 class = "com.example.app.AppConfig"
 
@@ -40,6 +43,7 @@ doc = "How the cache evicts entries."
 | `knobconf` | integer | yes      | The spec format version. Must be `1`. |
 | `prefix`   | string  | yes      | The prefix of every key: one or more segments matching `[a-z][A-Za-z0-9]*`, each followed by `.`. |
 | `cpp`      | table   | to generate C++  | See [C++](#c). |
+| `rust`     | table   | to generate Rust | See [Rust](#rust). |
 | `java`     | table   | to generate Java | See [Java](#java). |
 | `knob`     | array of tables | yes | The knobs, at least one. Generated code keeps this order. |
 
@@ -53,7 +57,7 @@ The generator fails on any field this document does not define.
 | `type`    | string | yes | One of `bool`, `int32`, `int64`, `double`, `string`, `enum`. |
 | `default` | TOML value | yes | The value used when the key is unset. See [Types](#types). |
 | `doc`     | string | yes | One or more sentences for the users of the knob. Must not be empty. |
-| `enum`    | string | `enum` only | The name of the generated enum type, matching `[A-Z][A-Za-z0-9]*`. Each name is declared by exactly one knob, and differs from every constant name, from the Java class name and from the runtime's type names: `Entry`, `EntryBase`, `Error`, `Knobs` and `Type`. |
+| `enum`    | string | `enum` only | The name of the generated enum type, matching `[A-Z][A-Za-z0-9]*`. Each name is declared by exactly one knob, and differs from every constant name, from the Java class name and from the runtime's type names: `Entry`, `EntryBase`, `Error`, `Knobs`, `KnobsBuilder`, `Type` and `Value`. |
 | `values`  | array of strings | `enum` only | The enum values, at least one, unique, each matching `[A-Z][A-Z0-9_]*`. |
 
 ## Keys
@@ -84,7 +88,7 @@ language, and formatting produces them.
 | `bool`   | boolean | `true` or `false`. |
 | `int32`  | integer in the 32-bit signed range | `-?(0\|[1-9][0-9]*)`, in range. |
 | `int64`  | integer | `-?(0\|[1-9][0-9]*)`, in range. |
-| `double` | float or integer, finite | `-?(0\|[1-9][0-9]*)(\.[0-9]+)?([eE][-+]?[0-9]+)?`, finite. Formatting produces a form that parses back to the same value; its text differs between languages, for example `1e+20` in C++ and `1.0E20` in Java. |
+| `double` | float or integer, finite | `-?(0\|[1-9][0-9]*)(\.[0-9]+)?([eE][-+]?[0-9]+)?`, finite. Formatting produces a form that parses back to the same value; its text differs between languages, for example `1e+20` in C++, `1e20` in Rust and `1.0E20` in Java. |
 | `string` | string | The string itself. |
 | `enum`   | string, one of `values` | One of `values`, case-sensitive. |
 
@@ -126,6 +130,46 @@ Knobs::Builder builder();
 } // namespace app::config
 ```
 
+### Rust
+
+| Field  | Meaning |
+|--------|---------|
+| `file` | The path of the generated module, ending with `.rs`. |
+
+`knobconf generate --lang rust --out <dir>` writes one module,
+`<dir>/<file>`, which needs nothing but `std`. A build script writes it into
+Cargo's `OUT_DIR` with `knobconf::cargo::generate(<spec>)` instead, and the crate
+includes it as a module:
+
+```rust
+mod config {
+    include!(concat!(env!("OUT_DIR"), "/app_config.rs"));
+}
+```
+
+The module holds:
+
+```rust
+// The runtime: Type, Error, the Value and EntryBase traits, Entry<T>, Knobs
+// and KnobsBuilder (see below).
+
+pub enum CacheMode { Lru, Lfu }   // The variants in upper camel case.
+
+pub static THREADS: Entry<i32> = ...;
+pub static CACHE_MODE: Entry<CacheMode> = ...;
+
+/// Returns the entries, in spec order.
+pub fn entries() -> &'static [&'static dyn EntryBase];
+/// Returns the knobs in a map. Fails on an unknown key or an invalid value.
+pub fn parse<K: AsRef<str>, V: AsRef<str>>(map: impl IntoIterator<Item = (K, V)>) -> Result<Knobs, Error>;
+/// Returns a builder with no knob set.
+pub fn builder() -> KnobsBuilder;
+```
+
+An enum value becomes a variant in upper camel case, such as `FIFO_2` as
+`Fifo2`; its string form stays the value. The generator fails if two values of
+an enum become the same variant, such as `A_B` and `A__B`.
+
 ### Java
 
 | Field   | Meaning |
@@ -156,7 +200,9 @@ public final class AppConfig {
 ## Runtime API
 
 The runtime of each language has the same types. Names follow each
-language's conventions.
+language's conventions: Rust writes them in snake case, such as `to_map()`,
+names `type()` `value_type()` because `type` is a keyword, and names the
+builder `KnobsBuilder`.
 
 - `Entry<T>`: one knob. Only the generated code creates entries.
   - `key()`, `type()`, `doc()`, `defaultValue()`, and `defaultString()`,
@@ -175,9 +221,9 @@ language's conventions.
 
 Untyped input enters only through `parse(map)`, which checks every key and
 value. Typed input enters only through `Builder.set`, which the compiler
-checks: an entry of another spec has another type. In C++, which cannot stop
-code from creating an entry, `get` and `set` also throw `Error` on an entry
-that is not one of the spec's.
+checks: in Rust and Java, an entry of another spec has another type. In C++,
+which cannot stop code from creating an entry, `get` and `set` also throw
+`Error` on an entry that is not one of the spec's.
 
-Errors are `Error`, a subclass of `std::invalid_argument`, in C++ and
-`IllegalArgumentException` in Java.
+Errors are `Error`, a subclass of `std::invalid_argument`, in C++; `Error`,
+returned in a `Result`, in Rust; and `IllegalArgumentException` in Java.

@@ -30,7 +30,7 @@ check() {
   fi
 }
 
-check cli/Cargo.toml "$(sed -n 's|^version = "\(.*\)"$|\1|p' cli/Cargo.toml | head -1)"
+check generator/Cargo.toml "$(sed -n 's|^version = "\(.*\)"$|\1|p' generator/Cargo.toml | head -1)"
 # The project version of the parent pom, and the parent version of each module.
 check java/pom.xml "$(sed -n 's|^  <version>\(.*\)</version>$|\1|p' java/pom.xml | head -1)"
 for pom in java/*/pom.xml; do
