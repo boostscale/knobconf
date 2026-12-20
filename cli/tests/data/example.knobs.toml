@@ -1,0 +1,47 @@
+knobconf = 1
+prefix = "example."
+
+[cpp]
+namespace = "example::config"
+header = "example/config/ExampleKnobs.h"
+
+[java]
+class = "org.example.config.ExampleKnobs"
+
+[[knob]]
+key = "example.cache.enabled"
+type = "bool"
+default = true
+doc = "Whether the cache is enabled."
+
+[[knob]]
+key = "example.cache.minSize"
+type = "int32"
+default = -2147483648
+doc = "The smallest int32, which C++ and Java must both accept as a literal."
+
+[[knob]]
+key = "example.cache.maxBytes"
+type = "int64"
+default = -9223372036854775808
+doc = "The smallest int64, which needs a special form in C++."
+
+[[knob]]
+key = "example.cache.loadFactor"
+type = "double"
+default = 0.75
+doc = "The load factor of the cache. This doc is long enough to need more than one line in the generated Javadoc."
+
+[[knob]]
+key = "example.cache.path"
+type = "string"
+default = "C:\\tmp\\\"cache\"\né"
+doc = "Escapes in docs: <b> & @param */ C:\\users é."
+
+[[knob]]
+key = "example.cache.mode"
+type = "enum"
+enum = "Mode"
+values = ["LRU", "LFU", "FIFO_2"]
+default = "LFU"
+doc = "The eviction mode."
