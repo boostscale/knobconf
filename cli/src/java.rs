@@ -8,7 +8,9 @@ use serde::Serialize;
 use crate::Output;
 use crate::spec::{Spec, Value};
 
-const TEMPLATE: &str = include_str!("templates/Java.java.jinja");
+const TEMPLATE: &str = include_str!("templates/java/Class.java.jinja");
+/// The part of the generated class that does not depend on the spec.
+const RUNTIME: &str = include_str!("templates/java/Runtime.java");
 
 /// The width of a doc line, so that with its `   * ` prefix it fits in 80
 /// columns.
@@ -24,6 +26,7 @@ struct Context<'a> {
     knobs: Vec<Knob<'a>>,
     /// The knob constants, joined into one string.
     constants: String,
+    runtime: &'static str,
 }
 
 #[derive(Serialize)]
@@ -100,7 +103,8 @@ pub fn generate(spec: &Spec, spec_name: &str) -> Result<Output> {
             class,
             enums,
             knobs,
-            constants: constants.join(",\n          "),
+            constants: constants.join(",\n              "),
+            runtime: RUNTIME,
         },
     )?;
     let mut path: PathBuf = package.split('.').collect();

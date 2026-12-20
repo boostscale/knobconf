@@ -25,19 +25,12 @@ project(knobconf_cpp LANGUAGES CXX)
 # A global property, so knobconf_generate() reads it from any directory.
 set_property(GLOBAL PROPERTY KNOBCONF_VERSION 0.1.0-SNAPSHOT)
 
-# The header-only runtime of the generated code.
-add_library(knobconf_runtime INTERFACE)
-add_library(knobconf::runtime ALIAS knobconf_runtime)
-target_include_directories(knobconf_runtime
-                           INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_compile_features(knobconf_runtime INTERFACE cxx_std_17)
-
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/Knobconf.cmake)
 
 if(PROJECT_IS_TOP_LEVEL)
   # The tests generate the CLI's example spec through knobconf_generate(), so
-  # they cover the module, the generated code and the runtime together. They run
-  # the locally built CLI unless KNOBCONF_EXECUTABLE names another.
+  # they cover the module and the generated code together. They run the locally
+  # built CLI unless KNOBCONF_EXECUTABLE names another.
   if(NOT KNOBCONF_EXECUTABLE)
     set(KNOBCONF_EXECUTABLE
         ${CMAKE_CURRENT_SOURCE_DIR}/../cli/target/debug/knobconf)

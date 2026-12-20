@@ -23,8 +23,8 @@ set(KNOBCONF_EXECUTABLE
 # knobconf_generate(<target> SPEC <spec>)
 #
 # Generates the C++ header of a spec and creates <target>, an INTERFACE library
-# that carries the header's include directory and links knobconf::runtime.
-# Generates at configure time, and configures again when the spec changes.
+# that carries the header's include directory and requires C++17. Generates at
+# configure time, and configures again when the spec changes.
 function(knobconf_generate target)
   cmake_parse_arguments(
     PARSE_ARGV
@@ -60,7 +60,7 @@ function(knobconf_generate target)
 
   add_library(${target} INTERFACE)
   target_include_directories(${target} INTERFACE ${out})
-  target_link_libraries(${target} INTERFACE knobconf::runtime)
+  target_compile_features(${target} INTERFACE cxx_std_17)
 endfunction()
 
 # Sets out_var to the knobconf CLI: KNOBCONF_EXECUTABLE if set, otherwise the

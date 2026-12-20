@@ -10,8 +10,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# Publishes the version in java/pom.xml to Maven Central: knobconf-runtime,
-# knobconf-maven-plugin, and knobconf-cli with the CLI binary of each platform.
+# Publishes the version in java/pom.xml to Maven Central: knobconf-maven-plugin,
+# and knobconf-cli with the CLI binary of each platform.
 
 name: Publish Package
 

@@ -83,6 +83,10 @@ pub enum Value {
     },
 }
 
+/// The names of the generated runtime types, which an enum declared next to
+/// them cannot take.
+const RESERVED_ENUM_NAMES: [&str; 5] = ["Entry", "EntryBase", "Error", "Knobs", "Type"];
+
 const SEGMENT: &str = "[a-z][A-Za-z0-9]*";
 const IDENTIFIER: &str = "[A-Za-z_][A-Za-z0-9_]*";
 
@@ -195,6 +199,11 @@ fn check_knob(prefix: &str, knob: &mut Knob) -> Result<()> {
             ensure!(
                 matches("[A-Z][A-Za-z0-9]*", name),
                 "enum name '{name}' must match [A-Z][A-Za-z0-9]*"
+            );
+            ensure!(
+                !RESERVED_ENUM_NAMES.contains(&name.as_str()),
+                "enum name '{name}' is reserved, like each of {}",
+                RESERVED_ENUM_NAMES.join(", ")
             );
             ensure!(!values.is_empty(), "values must not be empty");
             let mut seen = HashSet::new();
@@ -363,6 +372,12 @@ mod tests {
                     "key = \"app.a\"\ntype = \"enum\"\nenum = \"e\"\nvalues = [\"A\"]\ndefault = \"A\"\ndoc = \"d\"",
                 ),
                 "enum name 'e'",
+            ),
+            (
+                knob(
+                    "key = \"app.a\"\ntype = \"enum\"\nenum = \"Knobs\"\nvalues = [\"A\"]\ndefault = \"A\"\ndoc = \"d\"",
+                ),
+                "enum name 'Knobs' is reserved",
             ),
             (
                 knob(

@@ -11,7 +11,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.boostscale.knobconf;
+package org.example;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -20,8 +20,8 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import org.example.config.ExampleKnobs;
-import org.example.config.ExampleKnobs.Mode;
+import org.example.ExampleConfig.Knobs;
+import org.example.ExampleConfig.Mode;
 import org.junit.jupiter.api.Test;
 
 public class KnobsTest {
@@ -30,10 +30,10 @@ public class KnobsTest {
     Map<String, String> map = new LinkedHashMap<>();
     map.put("example.cache.mode", "LRU");
     map.put("example.cache.minSize", "8");
-    Knobs knobs = ExampleKnobs.parse(map);
-    assertEquals(Mode.LRU, knobs.get(ExampleKnobs.CACHE_MODE));
-    assertEquals(8, knobs.get(ExampleKnobs.CACHE_MIN_SIZE));
-    assertEquals(true, knobs.get(ExampleKnobs.CACHE_ENABLED));
+    Knobs knobs = ExampleConfig.parse(map);
+    assertEquals(Mode.LRU, knobs.get(ExampleConfig.CACHE_MODE));
+    assertEquals(8, knobs.get(ExampleConfig.CACHE_MIN_SIZE));
+    assertEquals(true, knobs.get(ExampleConfig.CACHE_ENABLED));
   }
 
   @Test
@@ -41,7 +41,7 @@ public class KnobsTest {
     IllegalArgumentException e =
         assertThrows(
             IllegalArgumentException.class,
-            () -> ExampleKnobs.parse(Collections.singletonMap("example.typo", "1")));
+            () -> ExampleConfig.parse(Collections.singletonMap("example.typo", "1")));
     assertEquals("Unknown knob 'example.typo'", e.getMessage());
   }
 
@@ -50,7 +50,7 @@ public class KnobsTest {
     IllegalArgumentException e =
         assertThrows(
             IllegalArgumentException.class,
-            () -> ExampleKnobs.parse(Collections.singletonMap("example.cache.mode", "MRU")));
+            () -> ExampleConfig.parse(Collections.singletonMap("example.cache.mode", "MRU")));
     assertEquals(
         "Invalid value 'MRU' for knob 'example.cache.mode', expected one of LRU, LFU, FIFO_2",
         e.getMessage());
@@ -59,30 +59,22 @@ public class KnobsTest {
   @Test
   public void testToMapHoldsOnlySetValuesInSpecOrder() {
     Knobs knobs =
-        ExampleKnobs.builder()
-            .set(ExampleKnobs.CACHE_MODE, Mode.FIFO_2)
-            .set(ExampleKnobs.CACHE_ENABLED, false)
+        ExampleConfig.builder()
+            .set(ExampleConfig.CACHE_MODE, Mode.FIFO_2)
+            .set(ExampleConfig.CACHE_ENABLED, false)
             .build();
     Map<String, String> expected = new LinkedHashMap<>();
     expected.put("example.cache.enabled", "false");
     expected.put("example.cache.mode", "FIFO_2");
     assertEquals(expected, knobs.toMap());
-    assertEquals(expected, ExampleKnobs.parse(knobs.toMap()).toMap());
+    assertEquals(expected, ExampleConfig.parse(knobs.toMap()).toMap());
   }
 
   @Test
   public void testToBuilderKeepsKnobsUnchanged() {
-    Knobs knobs = ExampleKnobs.builder().set(ExampleKnobs.CACHE_MIN_SIZE, 1).build();
-    Knobs updated = knobs.toBuilder().set(ExampleKnobs.CACHE_MIN_SIZE, 2).build();
-    assertEquals(1, knobs.get(ExampleKnobs.CACHE_MIN_SIZE));
-    assertEquals(2, updated.get(ExampleKnobs.CACHE_MIN_SIZE));
-  }
-
-  @Test
-  public void testRejectsEntryOfAnotherSpec() {
-    Entry<Integer> other = Entry.ofInt32("example.cache.minSize", 0, "Another spec's entry.");
-    Knobs knobs = ExampleKnobs.builder().build();
-    assertThrows(IllegalArgumentException.class, () -> knobs.get(other));
-    assertThrows(IllegalArgumentException.class, () -> ExampleKnobs.builder().set(other, 1));
+    Knobs knobs = ExampleConfig.builder().set(ExampleConfig.CACHE_MIN_SIZE, 1).build();
+    Knobs updated = knobs.toBuilder().set(ExampleConfig.CACHE_MIN_SIZE, 2).build();
+    assertEquals(1, knobs.get(ExampleConfig.CACHE_MIN_SIZE));
+    assertEquals(2, updated.get(ExampleConfig.CACHE_MIN_SIZE));
   }
 }

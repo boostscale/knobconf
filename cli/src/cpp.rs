@@ -8,13 +8,18 @@ use serde::Serialize;
 use crate::Output;
 use crate::spec::{Spec, Value};
 
-const TEMPLATE: &str = include_str!("templates/cpp.h.jinja");
+const TEMPLATE: &str = include_str!("templates/cpp/Header.h.jinja");
+/// The part of the generated header that does not depend on the spec, before
+/// and after its knobs.
+const RUNTIME_HEAD: &str = include_str!("templates/cpp/RuntimeHead.h");
+const RUNTIME_TAIL: &str = include_str!("templates/cpp/RuntimeTail.h");
 
 #[derive(Serialize)]
 struct Context<'a> {
     spec_name: &'a str,
     namespace: &'a str,
-    includes: Vec<&'static str>,
+    runtime_head: &'static str,
+    runtime_tail: &'static str,
     enums: Vec<Enum<'a>>,
     knobs: Vec<Knob<'a>>,
 }
@@ -23,6 +28,8 @@ struct Context<'a> {
 struct Enum<'a> {
     name: &'a str,
     values: &'a [String],
+    /// The constant of the knob that declares the enum.
+    constant: &'a str,
 }
 
 #[derive(Serialize)]
@@ -35,7 +42,6 @@ struct Knob<'a> {
 
 pub fn generate(spec: &Spec, spec_name: &str) -> Result<Output> {
     let options = spec.cpp.as_ref().context("the spec has no [cpp] table")?;
-    let mut uses_ints = false;
     let mut enums = Vec::new();
     let mut knobs = Vec::new();
     for knob in &spec.knobs {
@@ -46,12 +52,10 @@ pub fn generate(spec: &Spec, spec_name: &str) -> Result<Output> {
                 "bool"
             }
             Value::Int32 { default } => {
-                uses_ints = true;
                 args.push(default.to_string());
                 "std::int32_t"
             }
             Value::Int64 { default } => {
-                uses_ints = true;
                 // -9223372036854775808 is not a valid literal, because its
                 // positive part overflows before the minus applies.
                 args.push(if *default == i64::MIN {
@@ -74,7 +78,11 @@ pub fn generate(spec: &Spec, spec_name: &str) -> Result<Output> {
                 values,
                 default,
             } => {
-                enums.push(Enum { name, values });
+                enums.push(Enum {
+                    name,
+                    values,
+                    constant: &knob.constant,
+                });
                 let names: Vec<String> = values.iter().map(|value| string_literal(value)).collect();
                 args.push(format!("{name}::{default}"));
                 args.push(format!("{{{}}}", names.join(", ")));
@@ -89,17 +97,13 @@ pub fn generate(spec: &Spec, spec_name: &str) -> Result<Output> {
         });
     }
 
-    let mut includes = Vec::new();
-    if uses_ints {
-        includes.push("cstdint");
-    }
-    includes.extend(["string", "unordered_map"]);
     let content = crate::render(
         TEMPLATE,
         Context {
             spec_name,
             namespace: &options.namespace,
-            includes,
+            runtime_head: RUNTIME_HEAD,
+            runtime_tail: RUNTIME_TAIL,
             enums,
             knobs,
         },

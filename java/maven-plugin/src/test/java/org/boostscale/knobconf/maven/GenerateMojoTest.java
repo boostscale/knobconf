@@ -40,8 +40,8 @@ public class GenerateMojoTest {
     assertTrue(CLI.canExecute(), "Build the CLI first: cargo build in cli/, missing " + CLI);
     GenerateMojo mojo = mojo(new File(TEST_DATA, "example.knobs.toml"));
     mojo.execute();
-    Path generated = mojo.outputDirectory.toPath().resolve("org/example/config/ExampleKnobs.java");
-    Path expected = TEST_DATA.toPath().resolve("expected/org/example/config/ExampleKnobs.java");
+    Path generated = mojo.outputDirectory.toPath().resolve("org/example/ExampleConfig.java");
+    Path expected = TEST_DATA.toPath().resolve("expected/org/example/ExampleConfig.java");
     assertArrayEquals(Files.readAllBytes(expected), Files.readAllBytes(generated));
     assertTrue(mojo.project.getCompileSourceRoots().contains(mojo.outputDirectory.getPath()));
   }

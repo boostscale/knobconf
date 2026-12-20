@@ -29,7 +29,6 @@
   </developers>
 
   <modules>
-    <module>runtime</module>
     <module>maven-plugin</module>
     <module>cli-dist</module>
   </modules>

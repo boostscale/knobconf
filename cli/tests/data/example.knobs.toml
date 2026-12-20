@@ -3,10 +3,10 @@ prefix = "example."
 
 [cpp]
 namespace = "example::config"
-header = "example/config/ExampleKnobs.h"
+header = "example/Config.h"
 
 [java]
-class = "org.example.config.ExampleKnobs"
+class = "org.example.ExampleConfig"
 
 [[knob]]
 key = "example.cache.enabled"

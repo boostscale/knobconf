@@ -19,14 +19,14 @@
 
 #include <gtest/gtest.h>
 
-#include "example/config/ExampleKnobs.h"
+#include "example/Config.h"
 
 namespace example::config {
 namespace {
 
 TEST(EntryTest, generatedEntries) {
   EXPECT_EQ(CACHE_MODE.key(), "example.cache.mode");
-  EXPECT_EQ(CACHE_MODE.type(), knobconf::Type::kEnum);
+  EXPECT_EQ(CACHE_MODE.type(), Type::kEnum);
   EXPECT_EQ(CACHE_MODE.defaultValue(), Mode::LFU);
   EXPECT_EQ(CACHE_MODE.defaultString(), "LFU");
   EXPECT_EQ(CACHE_MODE.doc(), "The eviction mode.");
@@ -65,7 +65,7 @@ TEST(EntryTest, parseRejectsInvalidForms) {
       {"cache.mode", "lfu"},
   };
   for (const auto& [key, value] : cases) {
-    EXPECT_THROW(knobSpec().parse({{"example." + key, value}}), knobconf::Error)
+    EXPECT_THROW(parse({{"example." + key, value}}), Error)
         << key << " = " << value;
   }
 }
@@ -79,8 +79,8 @@ TEST(EntryTest, doubleRoundTrip) {
 }
 
 TEST(KnobsTest, parseAndGet) {
-  knobconf::Knobs knobs = parseKnobs(
-      {{"example.cache.mode", "LRU"}, {"example.cache.minSize", "8"}});
+  Knobs knobs =
+      parse({{"example.cache.mode", "LRU"}, {"example.cache.minSize", "8"}});
   EXPECT_EQ(knobs.get(CACHE_MODE), Mode::LRU);
   EXPECT_EQ(knobs.get(CACHE_MIN_SIZE), 8);
   EXPECT_EQ(knobs.get(CACHE_ENABLED), true);
@@ -88,18 +88,18 @@ TEST(KnobsTest, parseAndGet) {
 
 TEST(KnobsTest, parseRejectsUnknownKey) {
   try {
-    parseKnobs({{"example.typo", "1"}});
+    parse({{"example.typo", "1"}});
     FAIL();
-  } catch (const knobconf::Error& e) {
+  } catch (const Error& e) {
     EXPECT_STREQ(e.what(), "Unknown knob 'example.typo'");
   }
 }
 
 TEST(KnobsTest, parseRejectsInvalidValue) {
   try {
-    parseKnobs({{"example.cache.mode", "MRU"}});
+    parse({{"example.cache.mode", "MRU"}});
     FAIL();
-  } catch (const knobconf::Error& e) {
+  } catch (const Error& e) {
     EXPECT_STREQ(
         e.what(),
         "Invalid value 'MRU' for knob 'example.cache.mode', expected one of LRU, LFU, FIFO_2");
@@ -107,29 +107,27 @@ TEST(KnobsTest, parseRejectsInvalidValue) {
 }
 
 TEST(KnobsTest, toMapHoldsOnlySetValues) {
-  knobconf::Knobs knobs = newKnobsBuilder()
-                              .set(CACHE_MODE, Mode::FIFO_2)
-                              .set(CACHE_ENABLED, false)
-                              .build();
+  Knobs knobs =
+      builder().set(CACHE_MODE, Mode::FIFO_2).set(CACHE_ENABLED, false).build();
   std::unordered_map<std::string, std::string> expected = {
       {"example.cache.enabled", "false"}, {"example.cache.mode", "FIFO_2"}};
   EXPECT_EQ(knobs.toMap(), expected);
-  EXPECT_EQ(parseKnobs(knobs.toMap()).toMap(), expected);
+  EXPECT_EQ(parse(knobs.toMap()).toMap(), expected);
 }
 
 TEST(KnobsTest, toBuilderKeepsKnobsUnchanged) {
-  knobconf::Knobs knobs = newKnobsBuilder().set(CACHE_MAX_BYTES, 1).build();
-  knobconf::Knobs updated = knobs.toBuilder().set(CACHE_MAX_BYTES, 2).build();
+  Knobs knobs = builder().set(CACHE_MAX_BYTES, 1).build();
+  Knobs updated = knobs.toBuilder().set(CACHE_MAX_BYTES, 2).build();
   EXPECT_EQ(knobs.get(CACHE_MAX_BYTES), 1);
   EXPECT_EQ(updated.get(CACHE_MAX_BYTES), 2);
 }
 
 TEST(KnobsTest, rejectsEntryOfAnotherSpec) {
-  const knobconf::Entry<std::int32_t> other{
+  const Entry<std::int32_t> other{
       "example.cache.minSize", 0, "Another spec's entry."};
-  knobconf::Knobs knobs = newKnobsBuilder().build();
-  EXPECT_THROW(knobs.get(other), knobconf::Error);
-  EXPECT_THROW(newKnobsBuilder().set(other, 1), knobconf::Error);
+  Knobs knobs = builder().build();
+  EXPECT_THROW(knobs.get(other), Error);
+  EXPECT_THROW(builder().set(other, 1), Error);
 }
 
 } // namespace
