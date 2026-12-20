@@ -10,14 +10,15 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# Provides knobconf_generate(). Included by knobconf's cpp/CMakeLists.txt, so it
-# is available after FetchContent_MakeAvailable(knobconf).
+# Provides knobconf_generate(). Included by the CMakeLists.txt of the knobconf
+# CMake package, so it is available after FetchContent_MakeAvailable(knobconf).
+# The package holds the knobconf CLI for each platform in bin/.
 
 set(KNOBCONF_EXECUTABLE
     ""
     CACHE
       FILEPATH
-      "The knobconf CLI to run. If empty, the CLI of this knobconf version is downloaded from Maven Central."
+      "The knobconf CLI to run. If empty, the CLI in the package's bin/ for the host platform."
 )
 
 # knobconf_generate(<target> SPEC <spec>)
@@ -64,8 +65,7 @@ function(knobconf_generate target)
 endfunction()
 
 # Sets out_var to the knobconf CLI: KNOBCONF_EXECUTABLE if set, otherwise the
-# CLI of this knobconf version for the host platform, downloaded once into the
-# build directory.
+# CLI in the package's bin/ for the host platform.
 function(_knobconf_cli out_var)
   if(KNOBCONF_EXECUTABLE)
     set(${out_var}
@@ -73,22 +73,16 @@ function(_knobconf_cli out_var)
         PARENT_SCOPE)
     return()
   endif()
-  get_property(version GLOBAL PROPERTY KNOBCONF_VERSION)
-  if(version MATCHES "-SNAPSHOT$")
-    message(
-      FATAL_ERROR
-        "knobconf ${version} is not released, so set KNOBCONF_EXECUTABLE to a knobconf CLI built from it"
-    )
-  endif()
 
-  # The platform names of knobconf-cli on Maven Central.
   set(os ${CMAKE_HOST_SYSTEM_NAME})
+  set(suffix "")
   if(os STREQUAL "Linux")
     set(os linux)
   elseif(os STREQUAL "Darwin")
     set(os osx)
   elseif(os STREQUAL "Windows")
     set(os windows)
+    set(suffix .exe)
   endif()
   set(arch ${CMAKE_HOST_SYSTEM_PROCESSOR})
   if(arch MATCHES "^(x86_64|AMD64)$")
@@ -96,60 +90,16 @@ function(_knobconf_cli out_var)
   elseif(arch MATCHES "^(aarch64|arm64|ARM64)$")
     set(arch aarch_64)
   endif()
-  set(platform ${os}-${arch})
-  if(NOT platform IN_LIST _KNOBCONF_PLATFORMS)
+  # The directory of this file, cmake/, is next to bin/ in the package.
+  set(cli
+      ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../bin/knobconf-${os}-${arch}${suffix})
+  if(NOT EXISTS ${cli})
     message(
       FATAL_ERROR
-        "knobconf-cli is not published for ${CMAKE_HOST_SYSTEM_NAME} ${CMAKE_HOST_SYSTEM_PROCESSOR}, so set KNOBCONF_EXECUTABLE to a knobconf CLI built for it"
+        "No knobconf CLI for ${CMAKE_HOST_SYSTEM_NAME} ${CMAKE_HOST_SYSTEM_PROCESSOR} at ${cli}, so set KNOBCONF_EXECUTABLE to one"
     )
-  endif()
-
-  set(name knobconf-cli-${version}-${platform}.exe)
-  set(cli ${CMAKE_BINARY_DIR}/_knobconf/${name})
-  if(NOT EXISTS ${cli})
-    set(url
-        https://repo1.maven.org/maven2/org/boostscale/knobconf/knobconf-cli/${version}/${name}
-    )
-    file(DOWNLOAD ${url}.sha1 ${cli}.sha1 STATUS status)
-    _knobconf_check_download("${status}" ${url}.sha1)
-    file(READ ${cli}.sha1 sha1)
-    string(STRIP "${sha1}" sha1)
-    # Downloads to a temporary name, so an interrupted download is not taken for
-    # the CLI the next time.
-    file(
-      DOWNLOAD ${url} ${cli}.part
-      EXPECTED_HASH SHA1=${sha1}
-      STATUS status)
-    _knobconf_check_download("${status}" ${url})
-    file(
-      CHMOD
-      ${cli}.part
-      PERMISSIONS
-      OWNER_READ
-      OWNER_WRITE
-      OWNER_EXECUTE
-      GROUP_READ
-      GROUP_EXECUTE
-      WORLD_READ
-      WORLD_EXECUTE)
-    file(RENAME ${cli}.part ${cli})
   endif()
   set(${out_var}
       ${cli}
       PARENT_SCOPE)
-endfunction()
-
-set(_KNOBCONF_PLATFORMS
-    linux-x86_64
-    linux-aarch_64
-    osx-x86_64
-    osx-aarch_64
-    windows-x86_64)
-
-function(_knobconf_check_download status url)
-  list(GET status 0 code)
-  if(NOT code EQUAL 0)
-    list(GET status 1 message)
-    message(FATAL_ERROR "Cannot download ${url}: ${message}")
-  endif()
 endfunction()

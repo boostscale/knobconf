@@ -155,7 +155,7 @@
 
   <profiles>
     <!-- Signs the artifacts, attaches the sources and javadoc that Maven Central requires, and
-         deploys to Maven Central. Used by .github/workflows/pub-snapshot.yml. -->
+         deploys to Maven Central. Used by .github/workflows/publish.yml. -->
     <profile>
       <id>release</id>
       <build>

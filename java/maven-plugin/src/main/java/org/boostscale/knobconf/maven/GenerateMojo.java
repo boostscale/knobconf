@@ -80,7 +80,9 @@ public class GenerateMojo extends AbstractMojo {
   @Parameter(defaultValue = "${repositorySystemSession}", readonly = true, required = true)
   RepositorySystemSession repositorySession;
 
-  @Parameter(defaultValue = "${project.remoteProjectRepositories}", readonly = true)
+  // The plugin repositories, because knobconf-cli comes with this plugin rather than being a
+  // dependency of the project: a build that lists a repository for the plugin finds the CLI there.
+  @Parameter(defaultValue = "${project.remotePluginRepositories}", readonly = true)
   List<RemoteRepository> remoteRepositories;
 
   @Component RepositorySystem repositorySystem;

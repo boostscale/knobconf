@@ -10,10 +10,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# The C++ side of knobconf. A project uses it with
+# The C++ side of knobconf. Each GitHub release packs this directory, without
+# test/, with the CLI for each platform in bin/, as knobconf-cmake.tar.gz. A
+# project uses that package with
 #
 # ~~~
-# FetchContent_Declare(knobconf GIT_REPOSITORY ... GIT_TAG v<version> SOURCE_SUBDIR cpp)
+# FetchContent_Declare(knobconf URL <release>/knobconf-cmake.tar.gz URL_HASH SHA256=<hash>)
 # FetchContent_MakeAvailable(knobconf)
 # knobconf_generate(my_knobs SPEC my.knobs.toml)
 # target_link_libraries(my_target PRIVATE my_knobs)
@@ -21,9 +23,6 @@
 
 cmake_minimum_required(VERSION 3.24)
 project(knobconf_cpp LANGUAGES CXX)
-
-# A global property, so knobconf_generate() reads it from any directory.
-set_property(GLOBAL PROPERTY KNOBCONF_VERSION 0.1.0-SNAPSHOT)
 
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/Knobconf.cmake)
 

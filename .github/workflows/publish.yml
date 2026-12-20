@@ -10,8 +10,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# Publishes the version in java/pom.xml to Maven Central: knobconf-maven-plugin,
-# and knobconf-cli with the CLI binary of each platform.
+# Publishes the version in java/pom.xml: knobconf-maven-plugin and knobconf-cli
+# (the CLI binary of each platform) to Maven Central, and the CMake package
+# knobconf-cmake.tar.gz to GitHub Releases.
 
 name: Publish Package
 
@@ -81,9 +82,8 @@ jobs:
         run: |
           pom=$(sed -n 's|^  <version>\(.*\)</version>$|\1|p' java/pom.xml | head -1)
           cargo=$(sed -n 's|^version = "\(.*\)"$|\1|p' cli/Cargo.toml | head -1)
-          cmake=$(sed -n 's|.*PROPERTY KNOBCONF_VERSION \([^)]*\)).*|\1|p' cpp/CMakeLists.txt)
-          echo "java/pom.xml: $pom, cli/Cargo.toml: $cargo, cpp/CMakeLists.txt: $cmake"
-          [ -n "$pom" ] && [ "$pom" = "$cargo" ] && [ "$pom" = "$cmake" ]
+          echo "java/pom.xml: $pom, cli/Cargo.toml: $cargo"
+          [ -n "$pom" ] && [ "$pom" = "$cargo" ]
       - uses: actions/download-artifact@v4
         with:
           pattern: cli-*
@@ -108,3 +108,55 @@ jobs:
           MAVEN_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
           MAVEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_SIGNING_KEY_PASSWORD }}
+
+  # Publishes knobconf-cmake.tar.gz, the CMake package that holds the CLI for
+  # each platform, to GitHub Releases: a snapshot version updates the rolling
+  # pre-release "snapshot", a release version creates the release "v<version>".
+  github-release:
+    needs: [ build-cli, publish ]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cli-*
+          path: cli-bin
+          merge-multiple: true
+      - name: Pack CMake package
+        run: |
+          set -euo pipefail
+          pkg=package/knobconf-cmake
+          mkdir -p "$pkg/bin"
+          cp LICENSE cpp/CMakeLists.txt "$pkg/"
+          cp -r cpp/cmake "$pkg/"
+          for platform in linux-x86_64 linux-aarch_64 osx-x86_64 osx-aarch_64; do
+            cp "cli-bin/knobconf-$platform.exe" "$pkg/bin/knobconf-$platform"
+          done
+          cp cli-bin/knobconf-windows-x86_64.exe "$pkg/bin/"
+          # Artifact downloads drop the executable bit.
+          chmod +x "$pkg"/bin/*
+          tar -C package -czf knobconf-cmake.tar.gz knobconf-cmake
+      - name: Publish CMake package
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's|^  <version>\(.*\)</version>$|\1|p' java/pom.xml | head -1)
+          sha256=$(sha256sum knobconf-cmake.tar.gz | cut -d ' ' -f 1)
+          bash .github/workflows/scripts/release-notes.sh "$version" "$sha256" "$GITHUB_SHA" > notes.md
+          if [[ "$version" == *-SNAPSHOT ]]; then
+            if gh release view snapshot > /dev/null 2>&1; then
+              # Moves the tag and replaces the package in place, so the
+              # release stays downloadable throughout.
+              gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/snapshot" -f sha="$GITHUB_SHA" -F force=true
+              gh release upload snapshot knobconf-cmake.tar.gz --clobber
+              gh release edit snapshot --notes-file notes.md
+            else
+              gh release create snapshot knobconf-cmake.tar.gz --prerelease --target "$GITHUB_SHA" --title "Snapshot" --notes-file notes.md
+            fi
+          else
+            gh release create "v$version" knobconf-cmake.tar.gz --target "$GITHUB_SHA" --title "v$version" --notes-file notes.md
+          fi

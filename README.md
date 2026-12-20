@@ -66,19 +66,27 @@ Map<String, String> map = updated.toMap();     // {app.threads=8}
 ### C++
 
 At build time, `knobconf_generate()` generates `app/Config.h` into the build
-directory. The header carries its own runtime in the namespace `app::config`:
+directory. The header carries its own runtime in the namespace `app::config`.
+`knobconf_generate()` comes from the knobconf CMake package,
+`knobconf-cmake.tar.gz`, which each [GitHub release](https://github.com/boostscale/knobconf/releases)
+publishes with the knobconf CLI for every platform inside, and its SHA-256 in
+the release notes:
 
 ```cmake
 include(FetchContent)
 FetchContent_Declare(knobconf
-  GIT_REPOSITORY https://github.com/boostscale/knobconf
-  GIT_TAG v0.1.0
-  SOURCE_SUBDIR cpp)
+  URL https://github.com/boostscale/knobconf/releases/download/v0.1.0/knobconf-cmake.tar.gz
+  URL_HASH SHA256=<SHA-256 from the release notes>)
 FetchContent_MakeAvailable(knobconf)
 
 knobconf_generate(app_knobs SPEC app.knobs.toml)
 target_link_libraries(app PRIVATE app_knobs)
 ```
+
+For the latest snapshot, use the pre-release `snapshot`, which each snapshot
+publish replaces, without `URL_HASH`:
+`.../releases/download/snapshot/knobconf-cmake.tar.gz`. A build directory keeps
+the snapshot it first downloaded until you delete its `_deps/knobconf-*`.
 
 At run time:
 
@@ -96,14 +104,15 @@ std::unordered_map<std::string, std::string> map = updated.toMap();   // {app.th
 
 ### The knobconf CLI
 
-The Maven plugin and the CMake module run the knobconf CLI of their own
-version, downloaded from Maven Central for Linux and macOS on x86_64 and
-aarch64, and Windows on x86_64. To run another, such as a local build, set
-`-Dknobconf.executable=<path>` for Maven or `-DKNOBCONF_EXECUTABLE=<path>` for
-CMake. CMake always needs this for a snapshot version, whose CLI it does not
-download; Maven downloads it from the snapshot repository
-`https://central.sonatype.com/repository/maven-snapshots/` once the build
-lists that repository.
+The Maven plugin downloads the knobconf CLI of its own version from Maven
+Central, as `org.boostscale.knobconf:knobconf-cli`. For a snapshot version,
+the build lists the snapshot repository
+`https://central.sonatype.com/repository/maven-snapshots/` among its plugin
+repositories. The CMake package carries the CLI in its `bin/`. Both cover
+Linux and macOS on x86_64 and aarch64, and Windows on x86_64.
+
+To run another CLI, such as a local build, set `-Dknobconf.executable=<path>`
+for Maven or `-DKNOBCONF_EXECUTABLE=<path>` for CMake.
 
 ## Building
 
@@ -143,8 +152,9 @@ ctest --test-dir cpp/build
 
 The C++ side is a CMake module, so this build only builds and runs its tests. To
 use a local checkout from another project, declare it with
-`FetchContent_Declare(knobconf SOURCE_DIR <path to knobconf> SOURCE_SUBDIR cpp)`
-and set `-DKNOBCONF_EXECUTABLE=<path to cli/target/debug/knobconf>`.
+`FetchContent_Declare(knobconf SOURCE_DIR <path to knobconf>/cpp)` and set
+`-DKNOBCONF_EXECUTABLE=<path to cli/target/debug/knobconf>`, because a
+checkout has no `bin/`.
 
 ## License
 
