@@ -17,6 +17,8 @@ const RUNTIME_TAIL: &str = include_str!("templates/cpp/RuntimeTail.h");
 #[derive(Serialize)]
 struct Context<'a> {
     spec_name: &'a str,
+    /// The spec's prefix, as a string literal.
+    prefix: String,
     namespace: &'a str,
     runtime_head: &'static str,
     runtime_tail: &'static str,
@@ -101,6 +103,7 @@ pub fn generate(spec: &Spec, spec_name: &str) -> Result<Output> {
         TEMPLATE,
         Context {
             spec_name,
+            prefix: string_literal(&spec.prefix),
             namespace: &options.namespace,
             runtime_head: RUNTIME_HEAD,
             runtime_tail: RUNTIME_TAIL,

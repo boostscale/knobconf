@@ -17,6 +17,8 @@ const RUNTIME: &str = include_str!("templates/rust/Runtime.rs");
 #[derive(Serialize)]
 struct Context<'a> {
     spec_name: &'a str,
+    /// The spec's prefix, as a string literal.
+    prefix: String,
     enums: Vec<Enum>,
     knobs: Vec<Knob<'a>>,
     runtime: &'static str,
@@ -82,6 +84,7 @@ pub fn generate(spec: &Spec, spec_name: &str) -> Result<Output> {
         TEMPLATE,
         Context {
             spec_name,
+            prefix: string_literal(&spec.prefix),
             enums,
             knobs,
             runtime: RUNTIME,

@@ -76,6 +76,9 @@ pub fn entries() -> &'static [&'static dyn EntryBase] {
     &__ENTRIES
 }
 
+// The prefix of every key. Starts with "__", which no knob constant does.
+const __PREFIX: &str = "example.";
+
 // The runtime: the part of every generated module that does not depend on its
 // spec. It names core and std items by their full paths, so that no enum of the
 // spec can shadow them.
@@ -438,6 +441,19 @@ pub fn parse<K: ::core::convert::AsRef<str>, V: ::core::convert::AsRef<str>>(
         values.insert(entry.key(), entry.parse_any(value)?);
     }
     ::core::result::Result::Ok(Knobs { values })
+}
+
+/// Returns the knobs in the entries of a map whose keys start with the prefix
+/// of this module's keys, and ignores the other entries, so the map can hold
+/// the entries of other systems too. Fails on an unknown key with the prefix
+/// or an invalid value.
+pub fn parse_by_prefix<K: ::core::convert::AsRef<str>, V: ::core::convert::AsRef<str>>(
+    map: impl ::core::iter::IntoIterator<Item = (K, V)>,
+) -> ::core::result::Result<Knobs, Error> {
+    parse(
+        map.into_iter()
+            .filter(|(key, _)| key.as_ref().starts_with(__PREFIX)),
+    )
 }
 
 /// Returns a builder with no knob set.

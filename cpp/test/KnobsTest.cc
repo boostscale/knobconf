@@ -95,6 +95,21 @@ TEST(KnobsTest, parseRejectsUnknownKey) {
   }
 }
 
+TEST(KnobsTest, parseByPrefixIgnoresKeysWithoutThePrefix) {
+  Knobs knobs = parseByPrefix(
+      {{"spark.sql.shuffle.partitions", "8"}, {"example.cache.minSize", "8"}});
+  EXPECT_EQ(knobs.get(CACHE_MIN_SIZE), 8);
+}
+
+TEST(KnobsTest, parseByPrefixRejectsUnknownKeyWithThePrefix) {
+  try {
+    parseByPrefix({{"example.typo", "1"}});
+    FAIL();
+  } catch (const Error& e) {
+    EXPECT_STREQ(e.what(), "Unknown knob 'example.typo'");
+  }
+}
+
 TEST(KnobsTest, parseRejectsInvalidValue) {
   try {
     parse({{"example.cache.mode", "MRU"}});

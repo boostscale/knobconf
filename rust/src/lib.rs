@@ -98,6 +98,21 @@ mod tests {
         let error = example::parse([("example.typo", "1")]).unwrap_err();
         assert_eq!(error.to_string(), "Unknown knob 'example.typo'");
     }
+    #[test]
+    fn test_parse_by_prefix_ignores_keys_without_the_prefix() {
+        let knobs = example::parse_by_prefix([
+            ("spark.sql.shuffle.partitions", "8"),
+            ("example.cache.minSize", "8"),
+        ])
+        .unwrap();
+        assert_eq!(knobs.get(&example::CACHE_MIN_SIZE), 8);
+    }
+
+    #[test]
+    fn test_parse_by_prefix_rejects_unknown_key_with_the_prefix() {
+        let error = example::parse_by_prefix([("example.typo", "1")]).unwrap_err();
+        assert_eq!(error.to_string(), "Unknown knob 'example.typo'");
+    }
 
     #[test]
     fn test_parse_rejects_invalid_value() {

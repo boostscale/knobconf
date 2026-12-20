@@ -44,6 +44,17 @@ inline Knobs parse(const std::unordered_map<std::string, std::string>& map) {
   return builder.build();
 }
 
+inline Knobs parseByPrefix(
+    const std::unordered_map<std::string, std::string>& map) {
+  std::unordered_map<std::string, std::string> own;
+  for (const auto& [key, value] : map) {
+    if (key.compare(0, kPrefix.size(), kPrefix) == 0) {
+      own.emplace(key, value);
+    }
+  }
+  return parse(own);
+}
+
 inline Knobs::Builder builder() {
   return Knobs::Builder();
 }

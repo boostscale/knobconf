@@ -46,6 +46,23 @@ public class KnobsTest {
   }
 
   @Test
+  public void testParseByPrefixIgnoresKeysWithoutThePrefix() {
+    Map<String, String> map = new LinkedHashMap<>();
+    map.put("spark.sql.shuffle.partitions", "8");
+    map.put("example.cache.minSize", "8");
+    assertEquals(8, ExampleConfig.parseByPrefix(map).get(ExampleConfig.CACHE_MIN_SIZE));
+  }
+
+  @Test
+  public void testParseByPrefixRejectsUnknownKeyWithThePrefix() {
+    IllegalArgumentException e =
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> ExampleConfig.parseByPrefix(Collections.singletonMap("example.typo", "1")));
+    assertEquals("Unknown knob 'example.typo'", e.getMessage());
+  }
+
+  @Test
   public void testParseRejectsInvalidValue() {
     IllegalArgumentException e =
         assertThrows(

@@ -74,6 +74,10 @@ public final class ExampleConfig {
               CACHE_PATH,
               CACHE_MODE));
 
+  // The prefix of every key. Lower case, so that no knob constant can have the
+  // same name.
+  private static final java.lang.String prefix = "example.";
+
   /** The values of {@link #CACHE_MODE}. */
   public enum Mode {
     LRU, LFU, FIFO_2
@@ -107,6 +111,22 @@ public final class ExampleConfig {
       setParsed(builder, entry, pair.getValue());
     }
     return builder.build();
+  }
+
+  /**
+   * Returns the knobs in the entries of a map whose keys start with the prefix of this class's
+   * keys, and ignores the other entries, so the map can hold the entries of other systems too.
+   *
+   * @throws IllegalArgumentException if a key with the prefix is unknown or a value is invalid
+   */
+  public static Knobs parseByPrefix(java.util.Map<java.lang.String, java.lang.String> map) {
+    java.util.Map<java.lang.String, java.lang.String> own = new java.util.LinkedHashMap<>();
+    for (java.util.Map.Entry<java.lang.String, java.lang.String> pair : map.entrySet()) {
+      if (pair.getKey().startsWith(prefix)) {
+        own.put(pair.getKey(), pair.getValue());
+      }
+    }
+    return parse(own);
   }
 
   /** Returns a builder with no knob set. */

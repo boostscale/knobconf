@@ -23,6 +23,10 @@ public final class {{ class }} {
       java.util.Collections.unmodifiableList(
           java.util.Arrays.asList(
               {{ constants }}));
+
+  // The prefix of every key. Lower case, so that no knob constant can have the
+  // same name.
+  private static final java.lang.String prefix = {{ prefix }};
 {% for e in enums %}
 
   /** The values of {@link #{{ e.constant }}}. */

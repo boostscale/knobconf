@@ -362,6 +362,19 @@ pub fn parse<K: ::core::convert::AsRef<str>, V: ::core::convert::AsRef<str>>(
     ::core::result::Result::Ok(Knobs { values })
 }
 
+/// Returns the knobs in the entries of a map whose keys start with the prefix
+/// of this module's keys, and ignores the other entries, so the map can hold
+/// the entries of other systems too. Fails on an unknown key with the prefix
+/// or an invalid value.
+pub fn parse_by_prefix<K: ::core::convert::AsRef<str>, V: ::core::convert::AsRef<str>>(
+    map: impl ::core::iter::IntoIterator<Item = (K, V)>,
+) -> ::core::result::Result<Knobs, Error> {
+    parse(
+        map.into_iter()
+            .filter(|(key, _)| key.as_ref().starts_with(__PREFIX)),
+    )
+}
+
 /// Returns a builder with no knob set.
 pub fn builder() -> KnobsBuilder {
     KnobsBuilder {

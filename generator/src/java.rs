@@ -19,6 +19,8 @@ const DOC_WIDTH: usize = 75;
 #[derive(Serialize)]
 struct Context<'a> {
     spec_name: &'a str,
+    /// The spec's prefix, as a string literal.
+    prefix: String,
     spec_name_doc: String,
     package: &'a str,
     class: &'a str,
@@ -98,6 +100,7 @@ pub fn generate(spec: &Spec, spec_name: &str) -> Result<Output> {
         TEMPLATE,
         Context {
             spec_name,
+            prefix: string_literal(&spec.prefix),
             spec_name_doc: doc_text(spec_name),
             package,
             class,

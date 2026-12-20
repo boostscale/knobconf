@@ -21,6 +21,12 @@ inline const std::vector<const EntryBase*>& entries();
 /// or an invalid value.
 inline Knobs parse(const std::unordered_map<std::string, std::string>& map);
 
+/// Returns the knobs in the entries of a map whose keys start with kPrefix, and
+/// ignores the other entries, so the map can hold the entries of other systems
+/// too. Throws Error on an unknown key with the prefix or an invalid value.
+inline Knobs parseByPrefix(
+    const std::unordered_map<std::string, std::string>& map);
+
 /// The part of an entry that does not depend on its value type, so that
 /// entries() can hold entries of every type.
 class EntryBase {

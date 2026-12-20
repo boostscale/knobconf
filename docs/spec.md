@@ -124,6 +124,9 @@ const std::vector<const EntryBase*>& entries();
 // Returns the knobs in a map. Throws Error on an unknown key or an invalid
 // value.
 Knobs parse(const std::unordered_map<std::string, std::string>& map);
+// Returns the knobs in the entries whose keys start with the prefix, and ignores
+// the others. Throws Error on an unknown key with the prefix or an invalid value.
+Knobs parseByPrefix(const std::unordered_map<std::string, std::string>& map);
 // Returns a builder with no knob set.
 Knobs::Builder builder();
 
@@ -162,6 +165,8 @@ pub static CACHE_MODE: Entry<CacheMode> = ...;
 pub fn entries() -> &'static [&'static dyn EntryBase];
 /// Returns the knobs in a map. Fails on an unknown key or an invalid value.
 pub fn parse<K: AsRef<str>, V: AsRef<str>>(map: impl IntoIterator<Item = (K, V)>) -> Result<Knobs, Error>;
+/// Returns the knobs in the entries whose keys start with the prefix, and ignores the others.
+pub fn parse_by_prefix<K: AsRef<str>, V: AsRef<str>>(map: impl IntoIterator<Item = (K, V)>) -> Result<Knobs, Error>;
 /// Returns a builder with no knob set.
 pub fn builder() -> KnobsBuilder;
 ```
@@ -190,6 +195,8 @@ public final class AppConfig {
   public static List<Entry<?>> entries();
   /** Returns the knobs in a map. Throws IllegalArgumentException on an unknown key or an invalid value. */
   public static Knobs parse(Map<String, String> map);
+  /** Returns the knobs in the entries whose keys start with the prefix, and ignores the others. */
+  public static Knobs parseByPrefix(Map<String, String> map);
   /** Returns a builder with no knob set. */
   public static Knobs.Builder builder();
 
@@ -220,7 +227,9 @@ builder `KnobsBuilder`.
     `build()` returns the knobs.
 
 Untyped input enters only through `parse(map)`, which checks every key and
-value. Typed input enters only through `Builder.set`, which the compiler
+value, or `parseByPrefix(map)`, which does the same for the keys that start
+with the spec's prefix and ignores the others, so one map can hold the entries
+of several systems. Typed input enters only through `Builder.set`, which the compiler
 checks: in Rust and Java, an entry of another spec has another type. In C++,
 which cannot stop code from creating an entry, `get` and `set` also throw
 `Error` on an entry that is not one of the spec's.

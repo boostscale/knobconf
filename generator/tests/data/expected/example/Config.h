@@ -45,6 +45,12 @@ inline const std::vector<const EntryBase*>& entries();
 /// or an invalid value.
 inline Knobs parse(const std::unordered_map<std::string, std::string>& map);
 
+/// Returns the knobs in the entries of a map whose keys start with kPrefix, and
+/// ignores the other entries, so the map can hold the entries of other systems
+/// too. Throws Error on an unknown key with the prefix or an invalid value.
+inline Knobs parseByPrefix(
+    const std::unordered_map<std::string, std::string>& map);
+
 /// The part of an entry that does not depend on its value type, so that
 /// entries() can hold entries of every type.
 class EntryBase {
@@ -379,6 +385,9 @@ inline const std::vector<const EntryBase*>& entries() {
   return all;
 }
 
+/// The prefix of every key of this namespace's entries.
+inline constexpr std::string_view kPrefix = "example.";
+
 // The rest of the runtime, which needs entries().
 
 namespace detail {
@@ -423,6 +432,17 @@ inline Knobs parse(const std::unordered_map<std::string, std::string>& map) {
     builder.values_[it->second] = it->second->parseAny(value);
   }
   return builder.build();
+}
+
+inline Knobs parseByPrefix(
+    const std::unordered_map<std::string, std::string>& map) {
+  std::unordered_map<std::string, std::string> own;
+  for (const auto& [key, value] : map) {
+    if (key.compare(0, kPrefix.size(), kPrefix) == 0) {
+      own.emplace(key, value);
+    }
+  }
+  return parse(own);
 }
 
 inline Knobs::Builder builder() {

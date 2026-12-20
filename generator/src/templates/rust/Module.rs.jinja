@@ -62,4 +62,7 @@ pub fn entries() -> &'static [&'static dyn EntryBase] {
     &__ENTRIES
 }
 
+// The prefix of every key. Starts with "__", which no knob constant does.
+const __PREFIX: &str = {{ prefix }};
+
 {{ runtime }}}

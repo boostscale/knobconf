@@ -42,5 +42,8 @@ inline const std::vector<const EntryBase*>& entries() {
   return all;
 }
 
+/// The prefix of every key of this namespace's entries.
+inline constexpr std::string_view kPrefix = {{ prefix }};
+
 {{ runtime_tail }}
 } // namespace {{ namespace }}
