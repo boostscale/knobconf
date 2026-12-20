@@ -73,7 +73,9 @@ jobs:
           path: bin/knobconf-${{ matrix.platform }}.exe
           if-no-files-found: error
 
-  publish:
+  # Publishes knobconf-maven-plugin, and knobconf-cli with the CLI binary of
+  # each platform, to Maven Central.
+  publish-java:
     needs: build-cli
     runs-on: ubuntu-latest
     steps:
@@ -105,17 +107,11 @@ jobs:
           MAVEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_SIGNING_KEY_PASSWORD }}
 
-  # Publishes knobconf-cmake.tar.gz, the CMake package that holds the CLI for
-  # each platform, to the GitHub release "v<version>": a pre-release that each
-  # publish of a snapshot version replaces, or a release.
-  github-release:
-    needs: [ build-cli, publish ]
+  # Packs knobconf-cmake.tar.gz, the CMake package that holds the CLI for each
+  # platform.
+  package-cpp:
+    needs: build-cli
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -137,6 +133,29 @@ jobs:
           # Artifact downloads drop the executable bit.
           chmod +x "$pkg"/bin/*
           tar -C package -czf knobconf-cmake.tar.gz knobconf-cmake
+      # A tarball inside the artifact keeps the executable bits.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: knobconf-cmake
+          path: knobconf-cmake.tar.gz
+          if-no-files-found: error
+
+  # Publishes the CMake package to the GitHub release "v<version>": a
+  # pre-release that each publish of a snapshot version replaces, or a release.
+  # Waits for publish-java, so a failed Maven publish leaves no GitHub release.
+  github-release:
+    needs: [ publish-java, package-cpp ]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: knobconf-cmake
       - name: Publish CMake package
         run: |
           set -euo pipefail
