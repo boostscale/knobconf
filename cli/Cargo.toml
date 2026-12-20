@@ -1,6 +1,6 @@
 [package]
 name = "knobconf"
-version = "0.1.0"
+version = "0.1.0-SNAPSHOT"
 edition = "2024"
 license = "Apache-2.0"
 description = "Generates typed configuration entries for several languages from one spec."
@@ -14,3 +14,7 @@ regex = "1.13.2"
 serde = { version = "1.0.230", features = ["derive"] }
 textwrap = "0.16.4"
 toml = "1.2.3"
+
+[profile.release]
+# Drops debug symbols, which make up about 30% of the published binaries.
+strip = true

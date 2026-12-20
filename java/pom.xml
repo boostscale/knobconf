@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+<!-- The child.*.inherit.append.path attributes keep the modules' URLs those of the repository,
+     rather than ones with the module's artifactId appended. -->
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" child.project.url.inherit.append.path="false" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
   <groupId>org.boostscale.knobconf</groupId>
@@ -8,6 +10,7 @@
   <packaging>pom</packaging>
   <name>knobconf</name>
   <description>Typed configuration entries for several languages, generated from one spec</description>
+  <url>https://github.com/boostscale/knobconf</url>
 
   <licenses>
     <license>
@@ -17,11 +20,31 @@
     </license>
   </licenses>
 
+  <developers>
+    <developer>
+      <id>zhztheplayer</id>
+      <name>Hongze Zhang</name>
+      <email>hongze.zzz123@gmail.com</email>
+    </developer>
+  </developers>
+
   <modules>
     <module>runtime</module>
     <module>maven-plugin</module>
     <module>cli-dist</module>
   </modules>
+
+  <scm child.scm.connection.inherit.append.path="false" child.scm.developerConnection.inherit.append.path="false" child.scm.url.inherit.append.path="false">
+    <connection>scm:git:git@github.com:boostscale/knobconf.git</connection>
+    <developerConnection>scm:git:git@github.com:boostscale/knobconf.git</developerConnection>
+    <tag>HEAD</tag>
+    <url>https://github.com/boostscale/knobconf</url>
+  </scm>
+
+  <issueManagement>
+    <system>GitHub Issues</system>
+    <url>https://github.com/boostscale/knobconf/issues</url>
+  </issueManagement>
 
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -130,4 +153,72 @@
       </plugin>
     </plugins>
   </build>
+
+  <profiles>
+    <!-- Signs the artifacts, attaches the sources and javadoc that Maven Central requires, and
+         deploys to Maven Central. Used by .github/workflows/pub-snapshot.yml. -->
+    <profile>
+      <id>release</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-source-plugin</artifactId>
+            <version>3.3.1</version>
+            <executions>
+              <execution>
+                <id>attach-sources</id>
+                <goals>
+                  <goal>jar-no-fork</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-javadoc-plugin</artifactId>
+            <version>3.11.2</version>
+            <executions>
+              <execution>
+                <id>attach-javadocs</id>
+                <goals>
+                  <goal>jar</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-gpg-plugin</artifactId>
+            <version>3.2.7</version>
+            <executions>
+              <execution>
+                <id>sign-artifacts</id>
+                <goals>
+                  <goal>sign</goal>
+                </goals>
+                <phase>verify</phase>
+                <configuration>
+                  <keyname>B63AD11C6D45C37BFD6379B248804000454F1974</keyname>
+                  <gpgArguments>
+                    <arg>--pinentry-mode</arg>
+                    <arg>loopback</arg>
+                  </gpgArguments>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.sonatype.central</groupId>
+            <artifactId>central-publishing-maven-plugin</artifactId>
+            <version>0.7.0</version>
+            <extensions>true</extensions>
+            <configuration>
+              <publishingServerId>central</publishingServerId>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>

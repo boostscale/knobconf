@@ -1,0 +1,110 @@
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Publishes the version in java/pom.xml to Maven Central: knobconf-runtime,
+# knobconf-maven-plugin, and knobconf-cli with the CLI binary of each platform.
+
+name: Publish Package
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.repository }}-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-cli:
+    strategy:
+      matrix:
+        include:
+          - platform: linux-x86_64
+            runner: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+          - platform: linux-aarch_64
+            runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+          - platform: osx-x86_64
+            runner: macos-latest
+            target: x86_64-apple-darwin
+          - platform: osx-aarch_64
+            runner: macos-latest
+            target: aarch64-apple-darwin
+          - platform: windows-x86_64
+            runner: windows-latest
+            target: x86_64-pc-windows-msvc
+            # Links the C runtime in, so the binary needs no Visual C++
+            # Redistributable.
+            rustflags: -C target-feature=+crt-static
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build CLI
+        env:
+          RUSTFLAGS: ${{ matrix.rustflags }}
+        run: |
+          rustup target add ${{ matrix.target }}
+          cargo build --manifest-path cli/Cargo.toml --locked --release --target ${{ matrix.target }}
+          exe=cli/target/${{ matrix.target }}/release/knobconf
+          if [ -f "$exe.exe" ]; then exe="$exe.exe"; fi
+          mkdir -p bin
+          cp "$exe" bin/knobconf-${{ matrix.platform }}.exe
+      # Skipped for osx-x86_64, which the arm64 macOS runner cannot be relied
+      # on to run.
+      - name: Check CLI runs
+        if: matrix.platform != 'osx-x86_64'
+        run: bin/knobconf-${{ matrix.platform }}.exe --version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cli-${{ matrix.platform }}
+          path: bin/knobconf-${{ matrix.platform }}.exe
+          if-no-files-found: error
+
+  publish:
+    needs: build-cli
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check versions match
+        run: |
+          pom=$(sed -n 's|^  <version>\(.*\)</version>$|\1|p' java/pom.xml | head -1)
+          cargo=$(sed -n 's|^version = "\(.*\)"$|\1|p' cli/Cargo.toml | head -1)
+          cmake=$(sed -n 's|.*PROPERTY KNOBCONF_VERSION \([^)]*\)).*|\1|p' cpp/CMakeLists.txt)
+          echo "java/pom.xml: $pom, cli/Cargo.toml: $cargo, cpp/CMakeLists.txt: $cmake"
+          [ -n "$pom" ] && [ "$pom" = "$cargo" ] && [ "$pom" = "$cmake" ]
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cli-*
+          path: cli-bin
+          merge-multiple: true
+      # The Maven plugin tests run the locally built CLI.
+      - name: Build CLI
+        run: cargo build --manifest-path cli/Cargo.toml --locked
+      - name: Set up Java / Maven environment
+        uses: actions/setup-java@v4
+        with:
+          java-version: '11'
+          distribution: 'temurin'
+          server-id: central
+          server-username: MAVEN_USERNAME
+          server-password: MAVEN_PASSWORD
+          gpg-private-key: ${{ secrets.GPG_SIGNING_KEY }}
+          gpg-passphrase: MAVEN_GPG_PASSPHRASE
+      - name: Publish package
+        run: mvn -f java/pom.xml -P release --batch-mode deploy -Dknobconf.cli.dir=${{ github.workspace }}/cli-bin
+        env:
+          MAVEN_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
+          MAVEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_SIGNING_KEY_PASSWORD }}
