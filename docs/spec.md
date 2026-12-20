@@ -84,7 +84,7 @@ language, and formatting produces them.
 | `bool`   | boolean | `true` or `false`. |
 | `int32`  | integer in the 32-bit signed range | `-?(0\|[1-9][0-9]*)`, in range. |
 | `int64`  | integer | `-?(0\|[1-9][0-9]*)`, in range. |
-| `double` | float or integer, finite | `-?(0\|[1-9][0-9]*)(\.[0-9]+)?([eE][-+]?[0-9]+)?`, finite. Formatting produces a form that parses back to the same value; its text differs between languages, for example `1.0E20` in Java and `1e+20` in C++. |
+| `double` | float or integer, finite | `-?(0\|[1-9][0-9]*)(\.[0-9]+)?([eE][-+]?[0-9]+)?`, finite. Formatting produces a form that parses back to the same value; its text differs between languages, for example `1e+20` in C++ and `1.0E20` in Java. |
 | `string` | string | The string itself. |
 | `enum`   | string, one of `values` | One of `values`, case-sensitive. |
 
@@ -179,5 +179,5 @@ checks: an entry of another spec has another type. In C++, which cannot stop
 code from creating an entry, `get` and `set` also throw `Error` on an entry
 that is not one of the spec's.
 
-Errors are `IllegalArgumentException` in Java and `Error`, a subclass of
-`std::invalid_argument`, in C++.
+Errors are `Error`, a subclass of `std::invalid_argument`, in C++ and
+`IllegalArgumentException` in Java.

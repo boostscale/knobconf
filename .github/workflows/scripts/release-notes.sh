@@ -12,7 +12,7 @@
 # limitations under the License.
 
 # Prints the notes of a GitHub release of knobconf, in Markdown: how to use
-# this version from Maven and from CMake.
+# this version from CMake and from Maven.
 #
 # Usage: release-notes.sh <version> <SHA-256 of knobconf-cmake.tar.gz> <commit>
 
@@ -40,7 +40,8 @@ if [[ "$version" == *-SNAPSHOT ]]; then
   # A snapshot package changes, so pinning its hash would break the next build.
   url_hash=""
   cmake_note="
-The package has no fixed hash, because each snapshot publish replaces it. A build directory keeps the snapshot it first downloaded until you delete its \`_deps/knobconf-*\`. This one's SHA-256 is \`$sha256\`."
+The package has no fixed hash, because each snapshot publish replaces it. A build directory keeps the snapshot it first downloaded until you delete its \`_deps/knobconf-*\`. This one's SHA-256 is \`$sha256\`.
+"
 else
   intro="knobconf $version, built from $commit."
   plugin_repository=""
@@ -54,6 +55,20 @@ $intro
 
 Define your knobs in a spec, \`*.knobs.toml\`; see the [spec format]($repo/blob/$commit/docs/spec.md).
 
+## C++
+
+\`knobconf_generate()\` generates the C++ header of a spec, with its runtime, into the build directory. It comes from the CMake package \`knobconf-cmake.tar.gz\` below, which holds the knobconf CLI for Linux and macOS on x86_64 and aarch64, and Windows on x86_64.
+
+\`\`\`cmake
+include(FetchContent)
+FetchContent_Declare(knobconf
+  URL $repo/releases/download/$tag/knobconf-cmake.tar.gz${url_hash})
+FetchContent_MakeAvailable(knobconf)
+
+knobconf_generate(app_knobs SPEC app.knobs.toml)
+target_link_libraries(app PRIVATE app_knobs)
+\`\`\`
+$cmake_note
 ## Java
 
 The Maven plugin generates the Java class of a spec, with its runtime, into \`target/generated-sources/knobconf\`. There is no runtime dependency to add.
@@ -75,19 +90,4 @@ The Maven plugin generates the Java class of a spec, with its runtime, into \`ta
   </executions>
 </plugin>
 \`\`\`
-
-## C++
-
-\`knobconf_generate()\` generates the C++ header of a spec, with its runtime, into the build directory. It comes from the CMake package \`knobconf-cmake.tar.gz\` below, which holds the knobconf CLI for Linux and macOS on x86_64 and aarch64, and Windows on x86_64.
-
-\`\`\`cmake
-include(FetchContent)
-FetchContent_Declare(knobconf
-  URL $repo/releases/download/$tag/knobconf-cmake.tar.gz${url_hash})
-FetchContent_MakeAvailable(knobconf)
-
-knobconf_generate(app_knobs SPEC app.knobs.toml)
-target_link_libraries(app PRIVATE app_knobs)
-\`\`\`
-$cmake_note
 EOF

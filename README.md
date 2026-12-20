@@ -26,43 +26,6 @@ default = 4
 doc = "The number of worker threads."
 ```
 
-### Java
-
-At build time, the Maven plugin generates `AppConfig.java` into
-`target/generated-sources/knobconf`. The class carries its own runtime, so
-there is no dependency to add:
-
-```xml
-<plugin>
-  <groupId>org.boostscale.knobconf</groupId>
-  <artifactId>knobconf-maven-plugin</artifactId>
-  <version>${knobconf.version}</version>
-  <configuration>
-    <spec>src/main/knobs/app.knobs.toml</spec>
-  </configuration>
-  <executions>
-    <execution>
-      <goals>
-        <goal>generate</goal>
-      </goals>
-    </execution>
-  </executions>
-</plugin>
-```
-
-At run time:
-
-```java
-import com.example.app.AppConfig;
-import com.example.app.AppConfig.Knobs;
-
-Knobs knobs = AppConfig.parse(conf);           // Throws on an unknown key or an invalid value.
-int threads = knobs.get(AppConfig.THREADS);    // 4 if unset.
-
-Knobs updated = knobs.toBuilder().set(AppConfig.THREADS, 8).build();
-Map<String, String> map = updated.toMap();     // {app.threads=8}
-```
-
 ### C++
 
 At build time, `knobconf_generate()` generates `app/Config.h` into the build
@@ -102,21 +65,58 @@ config::Knobs updated = knobs.toBuilder().set(config::THREADS, 8).build();
 std::unordered_map<std::string, std::string> map = updated.toMap();   // {app.threads: 8}
 ```
 
+### Java
+
+At build time, the Maven plugin generates `AppConfig.java` into
+`target/generated-sources/knobconf`. The class carries its own runtime, so
+there is no dependency to add:
+
+```xml
+<plugin>
+  <groupId>org.boostscale.knobconf</groupId>
+  <artifactId>knobconf-maven-plugin</artifactId>
+  <version>${knobconf.version}</version>
+  <configuration>
+    <spec>src/main/knobs/app.knobs.toml</spec>
+  </configuration>
+  <executions>
+    <execution>
+      <goals>
+        <goal>generate</goal>
+      </goals>
+    </execution>
+  </executions>
+</plugin>
+```
+
+At run time:
+
+```java
+import com.example.app.AppConfig;
+import com.example.app.AppConfig.Knobs;
+
+Knobs knobs = AppConfig.parse(conf);           // Throws on an unknown key or an invalid value.
+int threads = knobs.get(AppConfig.THREADS);    // 4 if unset.
+
+Knobs updated = knobs.toBuilder().set(AppConfig.THREADS, 8).build();
+Map<String, String> map = updated.toMap();     // {app.threads=8}
+```
+
 ### The knobconf CLI
 
-The Maven plugin downloads the knobconf CLI of its own version from Maven
-Central, as `org.boostscale.knobconf:knobconf-cli`. For a snapshot version,
-the build lists the snapshot repository
-`https://central.sonatype.com/repository/maven-snapshots/` among its plugin
-repositories. The CMake package carries the CLI in its `bin/`. Both cover
-Linux and macOS on x86_64 and aarch64, and Windows on x86_64.
+The CMake package carries the knobconf CLI in its `bin/`. The Maven plugin
+downloads the CLI of its own version from Maven Central, as
+`org.boostscale.knobconf:knobconf-cli`; for a snapshot version, the build lists
+the snapshot repository `https://central.sonatype.com/repository/maven-snapshots/`
+among its plugin repositories. Both cover Linux and macOS on x86_64 and
+aarch64, and Windows on x86_64.
 
-To run another CLI, such as a local build, set `-Dknobconf.executable=<path>`
-for Maven or `-DKNOBCONF_EXECUTABLE=<path>` for CMake.
+To run another CLI, such as a local build, set `-DKNOBCONF_EXECUTABLE=<path>`
+for CMake or `-Dknobconf.executable=<path>` for Maven.
 
 ## Building
 
-The Java and C++ builds run the locally built CLI, so build it first.
+The C++ and Java builds run the locally built CLI, so build it first.
 
 ### CLI
 
@@ -128,17 +128,6 @@ cargo build --manifest-path cli/Cargo.toml
 
 This writes `cli/target/debug/knobconf`, the CLI the other builds use. Add
 `--release` for an optimized binary in `cli/target/release/knobconf`.
-
-### Java
-
-Requires JDK 11 or later and Maven 3.6.3 or later.
-
-```
-mvn -f java/pom.xml install
-```
-
-This installs `knobconf-maven-plugin` into the local Maven repository. The CLI binaries are not installed, so a project using this
-build sets `-Dknobconf.executable=<path to cli/target/debug/knobconf>`.
 
 ### C++
 
@@ -155,6 +144,17 @@ use a local checkout from another project, declare it with
 `FetchContent_Declare(knobconf SOURCE_DIR <path to knobconf>/cpp)` and set
 `-DKNOBCONF_EXECUTABLE=<path to cli/target/debug/knobconf>`, because a
 checkout has no `bin/`.
+
+### Java
+
+Requires JDK 11 or later and Maven 3.6.3 or later.
+
+```
+mvn -f java/pom.xml install
+```
+
+This installs `knobconf-maven-plugin` into the local Maven repository. The CLI binaries are not installed, so a project using this
+build sets `-Dknobconf.executable=<path to cli/target/debug/knobconf>`.
 
 ## License
 
