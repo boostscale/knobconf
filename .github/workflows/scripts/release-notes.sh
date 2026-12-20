@@ -23,8 +23,8 @@ sha256=$2
 commit=$3
 repo=https://github.com/boostscale/knobconf
 
+tag=v$version
 if [[ "$version" == *-SNAPSHOT ]]; then
-  tag=snapshot
   intro="The latest snapshot of knobconf $version, built from $commit. Each snapshot publish replaces it."
   plugin_repository='
 <!-- Snapshots of the plugin come from the Central snapshot repository. -->
@@ -42,7 +42,6 @@ if [[ "$version" == *-SNAPSHOT ]]; then
   cmake_note="
 The package has no fixed hash, because each snapshot publish replaces it. A build directory keeps the snapshot it first downloaded until you delete its \`_deps/knobconf-*\`. This one's SHA-256 is \`$sha256\`."
 else
-  tag=v$version
   intro="knobconf $version, built from $commit."
   plugin_repository=""
   url_hash="

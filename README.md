@@ -75,7 +75,7 @@ the release notes:
 ```cmake
 include(FetchContent)
 FetchContent_Declare(knobconf
-  URL https://github.com/boostscale/knobconf/releases/download/v0.1.0/knobconf-cmake.tar.gz
+  URL https://github.com/boostscale/knobconf/releases/download/v<version>/knobconf-cmake.tar.gz
   URL_HASH SHA256=<SHA-256 from the release notes>)
 FetchContent_MakeAvailable(knobconf)
 
@@ -83,10 +83,10 @@ knobconf_generate(app_knobs SPEC app.knobs.toml)
 target_link_libraries(app PRIVATE app_knobs)
 ```
 
-For the latest snapshot, use the pre-release `snapshot`, which each snapshot
-publish replaces, without `URL_HASH`:
-`.../releases/download/snapshot/knobconf-cmake.tar.gz`. A build directory keeps
-the snapshot it first downloaded until you delete its `_deps/knobconf-*`.
+`<version>` is a release version. A snapshot version, `<version>-SNAPSHOT`,
+has a pre-release of the same name that each publish of the snapshot replaces,
+so leave out `URL_HASH` for it. A build directory keeps the snapshot it first
+downloaded until you delete its `_deps/knobconf-*`.
 
 At run time:
 

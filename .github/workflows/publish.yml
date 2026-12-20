@@ -106,8 +106,8 @@ jobs:
           MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_SIGNING_KEY_PASSWORD }}
 
   # Publishes knobconf-cmake.tar.gz, the CMake package that holds the CLI for
-  # each platform, to GitHub Releases: a snapshot version updates the rolling
-  # pre-release "snapshot", a release version creates the release "v<version>".
+  # each platform, to the GitHub release "v<version>": a pre-release that each
+  # publish of a snapshot version replaces, or a release.
   github-release:
     needs: [ build-cli, publish ]
     runs-on: ubuntu-latest
@@ -143,14 +143,19 @@ jobs:
           version=$(cat VERSION)
           sha256=$(sha256sum knobconf-cmake.tar.gz | cut -d ' ' -f 1)
           bash .github/workflows/scripts/release-notes.sh "$version" "$sha256" "$GITHUB_SHA" > notes.md
+          tag="v$version"
           if [[ "$version" == *-SNAPSHOT ]]; then
             # Recreates the release, so its tag points at this commit.
             # GITHUB_TOKEN cannot move a tag to a commit that changes
             # .github/workflows, but it can delete and create one.
-            if gh release view snapshot > /dev/null 2>&1; then
-              gh release delete snapshot --cleanup-tag --yes
+            if gh release view "$tag" > /dev/null 2>&1; then
+              gh release delete "$tag" --cleanup-tag --yes
             fi
-            gh release create snapshot knobconf-cmake.tar.gz --prerelease --target "$GITHUB_SHA" --title "Snapshot" --notes-file notes.md
+            gh release create "$tag" knobconf-cmake.tar.gz --prerelease --target "$GITHUB_SHA" --title "$tag" --notes-file notes.md
           else
-            gh release create "v$version" knobconf-cmake.tar.gz --target "$GITHUB_SHA" --title "v$version" --notes-file notes.md
+            gh release create "$tag" knobconf-cmake.tar.gz --target "$GITHUB_SHA" --title "$tag" --notes-file notes.md
+            # The release supersedes the snapshots of its version.
+            if gh release view "$tag-SNAPSHOT" > /dev/null 2>&1; then
+              gh release delete "$tag-SNAPSHOT" --cleanup-tag --yes
+            fi
           fi
