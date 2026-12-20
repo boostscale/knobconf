@@ -45,7 +45,9 @@ import org.eclipse.aether.resolution.ArtifactResolutionException;
  * Generates the Java class of a knobconf spec and adds it to the compile sources.
  *
  * <p>Runs the knobconf CLI of the same version as this plugin, which it resolves as {@code
- * org.boostscale.knobconf:knobconf-cli:exe:<platform>}, or the CLI that {@code executable} names.
+ * org.boostscale.knobconf:knobconf-cli:exe:<platform>} and copies to {@code
+ * ${project.build.directory}/knobconf/knobconf} ({@code knobconf.exe} on Windows), so other build
+ * steps can run it there. Runs the CLI that {@code executable} names instead, if set.
  */
 @Mojo(name = "generate", defaultPhase = LifecyclePhase.GENERATE_SOURCES, threadSafe = true)
 public class GenerateMojo extends AbstractMojo {
@@ -126,7 +128,8 @@ public class GenerateMojo extends AbstractMojo {
   }
 
   // Resolves knobconf-cli and copies it into the build directory, because the
-  // file in the local repository need not be executable.
+  // file in the local repository need not be executable and its name holds the
+  // version.
   private File resolveCli() throws MojoExecutionException {
     String platform = platform(System.getProperty("os.name"), System.getProperty("os.arch"));
     DefaultArtifact artifact =
@@ -143,8 +146,8 @@ public class GenerateMojo extends AbstractMojo {
     } catch (ArtifactResolutionException e) {
       throw new MojoExecutionException("Cannot resolve " + artifact, e);
     }
-    Path cli =
-        new File(project.getBuild().getDirectory(), "knobconf/" + resolved.getName()).toPath();
+    String name = platform.startsWith("windows") ? "knobconf.exe" : "knobconf";
+    Path cli = new File(project.getBuild().getDirectory(), "knobconf/" + name).toPath();
     try {
       Files.createDirectories(cli.getParent());
       Files.copy(resolved.toPath(), cli, StandardCopyOption.REPLACE_EXISTING);
