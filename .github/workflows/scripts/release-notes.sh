@@ -26,8 +26,9 @@ repo=https://github.com/boostscale/knobconf
 tag=v$version
 if [[ "$version" == *-SNAPSHOT ]]; then
   intro="The latest snapshot of knobconf $version, built from $commit. Each snapshot publish replaces it."
-  # crates.io has no snapshots, so a snapshot comes from git at its commit.
-  crate="{ git = \"$repo\", rev = \"$commit\", default-features = false }"
+  # crates.io has no snapshots, so a snapshot comes from git, at the tag that
+  # each snapshot publish moves; Cargo.lock pins the commit it resolves to.
+  crate="{ git = \"$repo\", tag = \"$tag\", default-features = false }"
   plugin_repository='
 <!-- Snapshots of the plugin come from the Central snapshot repository. -->
 <pluginRepositories>

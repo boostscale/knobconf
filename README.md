@@ -87,7 +87,10 @@ fn main() {
 ```
 
 For a snapshot version, which crates.io does not hold, depend on the crate
-from git instead: `knobconf = { git = "https://github.com/boostscale/knobconf", rev = "<commit>", default-features = false }`.
+from git at the tag of its pre-release instead:
+`knobconf = { git = "https://github.com/boostscale/knobconf", tag = "v<version>-SNAPSHOT", default-features = false }`.
+`Cargo.lock` pins the commit the tag points at, and `cargo update -p knobconf`
+moves to the latest snapshot.
 
 At run time:
 
