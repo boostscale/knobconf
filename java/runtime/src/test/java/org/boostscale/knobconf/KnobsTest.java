@@ -1,0 +1,88 @@
+/*
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.boostscale.knobconf;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import org.example.config.ExampleKnobs;
+import org.example.config.ExampleKnobs.Mode;
+import org.junit.jupiter.api.Test;
+
+public class KnobsTest {
+  @Test
+  public void testParseAndGet() {
+    Map<String, String> map = new LinkedHashMap<>();
+    map.put("example.cache.mode", "LRU");
+    map.put("example.cache.minSize", "8");
+    Knobs knobs = ExampleKnobs.parse(map);
+    assertEquals(Mode.LRU, knobs.get(ExampleKnobs.CACHE_MODE));
+    assertEquals(8, knobs.get(ExampleKnobs.CACHE_MIN_SIZE));
+    assertEquals(true, knobs.get(ExampleKnobs.CACHE_ENABLED));
+  }
+
+  @Test
+  public void testParseRejectsUnknownKey() {
+    IllegalArgumentException e =
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> ExampleKnobs.parse(Collections.singletonMap("example.typo", "1")));
+    assertEquals("Unknown knob 'example.typo'", e.getMessage());
+  }
+
+  @Test
+  public void testParseRejectsInvalidValue() {
+    IllegalArgumentException e =
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> ExampleKnobs.parse(Collections.singletonMap("example.cache.mode", "MRU")));
+    assertEquals(
+        "Invalid value 'MRU' for knob 'example.cache.mode', expected one of LRU, LFU, FIFO_2",
+        e.getMessage());
+  }
+
+  @Test
+  public void testToMapHoldsOnlySetValuesInSpecOrder() {
+    Knobs knobs =
+        ExampleKnobs.builder()
+            .set(ExampleKnobs.CACHE_MODE, Mode.FIFO_2)
+            .set(ExampleKnobs.CACHE_ENABLED, false)
+            .build();
+    Map<String, String> expected = new LinkedHashMap<>();
+    expected.put("example.cache.enabled", "false");
+    expected.put("example.cache.mode", "FIFO_2");
+    assertEquals(expected, knobs.toMap());
+    assertEquals(expected, ExampleKnobs.parse(knobs.toMap()).toMap());
+  }
+
+  @Test
+  public void testToBuilderKeepsKnobsUnchanged() {
+    Knobs knobs = ExampleKnobs.builder().set(ExampleKnobs.CACHE_MIN_SIZE, 1).build();
+    Knobs updated = knobs.toBuilder().set(ExampleKnobs.CACHE_MIN_SIZE, 2).build();
+    assertEquals(1, knobs.get(ExampleKnobs.CACHE_MIN_SIZE));
+    assertEquals(2, updated.get(ExampleKnobs.CACHE_MIN_SIZE));
+  }
+
+  @Test
+  public void testRejectsEntryOfAnotherSpec() {
+    Entry<Integer> other = Entry.ofInt32("example.cache.minSize", 0, "Another spec's entry.");
+    Knobs knobs = ExampleKnobs.builder().build();
+    assertThrows(IllegalArgumentException.class, () -> knobs.get(other));
+    assertThrows(IllegalArgumentException.class, () -> ExampleKnobs.builder().set(other, 1));
+  }
+}

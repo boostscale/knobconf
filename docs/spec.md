@@ -84,7 +84,7 @@ language, and formatting produces them.
 | `bool`   | boolean | `true` or `false`. |
 | `int32`  | integer in the 32-bit signed range | `-?(0\|[1-9][0-9]*)`, in range. |
 | `int64`  | integer | `-?(0\|[1-9][0-9]*)`, in range. |
-| `double` | float or integer, finite | `-?(0\|[1-9][0-9]*)(\.[0-9]+)?([eE][-+]?[0-9]+)?`, finite. Formatting produces the shortest form that parses back to the same value; its text may differ between languages. |
+| `double` | float or integer, finite | `-?(0\|[1-9][0-9]*)(\.[0-9]+)?([eE][-+]?[0-9]+)?`, finite. Formatting produces a form that parses back to the same value; its text differs between languages, for example `1.0E20` in Java and `1e+20` in C++. |
 | `string` | string | The string itself. |
 | `enum`   | string, one of `values` | One of `values`, case-sensitive. |
 

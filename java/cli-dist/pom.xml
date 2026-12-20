@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>org.boostscale.knobconf</groupId>
+    <artifactId>knobconf-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+
+  <!-- Publishes the knobconf CLI binaries as knobconf-cli:<version>:exe:<platform>, the
+       artifacts that knobconf-maven-plugin and the CMake module download. -->
+  <artifactId>knobconf-cli</artifactId>
+  <packaging>pom</packaging>
+  <name>knobconf CLI binaries</name>
+  <description>The knobconf CLI, built for each platform</description>
+
+  <profiles>
+    <profile>
+      <!-- Active when knobconf.cli.dir names a directory holding
+           knobconf-<platform>.exe for each platform below, as the release workflow builds them. -->
+      <id>attach-binaries</id>
+      <activation>
+        <property>
+          <name>knobconf.cli.dir</name>
+        </property>
+      </activation>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.codehaus.mojo</groupId>
+            <artifactId>build-helper-maven-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>attach-binaries</id>
+                <goals>
+                  <goal>attach-artifact</goal>
+                </goals>
+                <phase>package</phase>
+                <configuration>
+                  <artifacts>
+                    <artifact>
+                      <file>${knobconf.cli.dir}/knobconf-linux-x86_64.exe</file>
+                      <type>exe</type>
+                      <classifier>linux-x86_64</classifier>
+                    </artifact>
+                    <artifact>
+                      <file>${knobconf.cli.dir}/knobconf-linux-aarch_64.exe</file>
+                      <type>exe</type>
+                      <classifier>linux-aarch_64</classifier>
+                    </artifact>
+                    <artifact>
+                      <file>${knobconf.cli.dir}/knobconf-osx-x86_64.exe</file>
+                      <type>exe</type>
+                      <classifier>osx-x86_64</classifier>
+                    </artifact>
+                    <artifact>
+                      <file>${knobconf.cli.dir}/knobconf-osx-aarch_64.exe</file>
+                      <type>exe</type>
+                      <classifier>osx-aarch_64</classifier>
+                    </artifact>
+                    <artifact>
+                      <file>${knobconf.cli.dir}/knobconf-windows-x86_64.exe</file>
+                      <type>exe</type>
+                      <classifier>windows-x86_64</classifier>
+                    </artifact>
+                  </artifacts>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
+</project>

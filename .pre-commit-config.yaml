@@ -1,0 +1,32 @@
+repos:
+  - repo: local
+    hooks:
+      - id: clang-format-fix
+        name: clang-format (fix)
+        language: python
+        additional_dependencies:
+          - clang-format==18.1.8
+        entry: clang-format -i
+        files: ^cpp/.*\.(h|cc)$
+
+      - id: cmake-format-fix
+        name: cmake-format (fix)
+        language: python
+        additional_dependencies:
+          - cmakelang==0.6.13
+          - pyyaml==6.0.3
+        entry: cmake-format --first-comment-is-literal True -i
+        files: ^cpp/(CMakeLists\.txt|cmake/.*\.cmake)$
+
+      - id: rustfmt
+        name: rustfmt
+        language: system
+        entry: cargo fmt --manifest-path cli/Cargo.toml
+        files: ^cli/.*\.rs$
+        pass_filenames: false
+
+      - id: spotless-apply
+        name: spotless (apply)
+        language: system
+        entry: mvn -q --batch-mode -f java/pom.xml spotless:apply
+        pass_filenames: false
