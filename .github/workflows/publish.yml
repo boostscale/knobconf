@@ -10,7 +10,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# Publishes the version in java/pom.xml: knobconf-maven-plugin and knobconf-cli
+# Publishes the version in VERSION: knobconf-maven-plugin and knobconf-cli
 # (the CLI binary of each platform) to Maven Central, and the CMake package
 # knobconf-cmake.tar.gz to GitHub Releases.
 
@@ -79,11 +79,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Check versions match
-        run: |
-          pom=$(sed -n 's|^  <version>\(.*\)</version>$|\1|p' java/pom.xml | head -1)
-          cargo=$(sed -n 's|^version = "\(.*\)"$|\1|p' cli/Cargo.toml | head -1)
-          echo "java/pom.xml: $pom, cli/Cargo.toml: $cargo"
-          [ -n "$pom" ] && [ "$pom" = "$cargo" ]
+        run: bash .github/workflows/scripts/check-version.sh
       - uses: actions/download-artifact@v4
         with:
           pattern: cli-*
@@ -144,19 +140,17 @@ jobs:
       - name: Publish CMake package
         run: |
           set -euo pipefail
-          version=$(sed -n 's|^  <version>\(.*\)</version>$|\1|p' java/pom.xml | head -1)
+          version=$(cat VERSION)
           sha256=$(sha256sum knobconf-cmake.tar.gz | cut -d ' ' -f 1)
           bash .github/workflows/scripts/release-notes.sh "$version" "$sha256" "$GITHUB_SHA" > notes.md
           if [[ "$version" == *-SNAPSHOT ]]; then
+            # Recreates the release, so its tag points at this commit.
+            # GITHUB_TOKEN cannot move a tag to a commit that changes
+            # .github/workflows, but it can delete and create one.
             if gh release view snapshot > /dev/null 2>&1; then
-              # Moves the tag and replaces the package in place, so the
-              # release stays downloadable throughout.
-              gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/snapshot" -f sha="$GITHUB_SHA" -F force=true
-              gh release upload snapshot knobconf-cmake.tar.gz --clobber
-              gh release edit snapshot --notes-file notes.md
-            else
-              gh release create snapshot knobconf-cmake.tar.gz --prerelease --target "$GITHUB_SHA" --title "Snapshot" --notes-file notes.md
+              gh release delete snapshot --cleanup-tag --yes
             fi
+            gh release create snapshot knobconf-cmake.tar.gz --prerelease --target "$GITHUB_SHA" --title "Snapshot" --notes-file notes.md
           else
             gh release create "v$version" knobconf-cmake.tar.gz --target "$GITHUB_SHA" --title "v$version" --notes-file notes.md
           fi

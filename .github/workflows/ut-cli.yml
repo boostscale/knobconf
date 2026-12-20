@@ -29,6 +29,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Check versions match
+        run: bash .github/workflows/scripts/check-version.sh
       - name: Check formatting
         run: cargo fmt --manifest-path cli/Cargo.toml --check
       - name: Run Clippy
