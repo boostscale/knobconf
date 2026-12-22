@@ -1,8 +1,16 @@
 # knobconf
 
-Define configuration entries ("knobs") once in a TOML spec, and get typed
-constants for each language that always agree on keys, types and defaults.
-See [docs/spec.md](docs/spec.md) for the spec format.
+Typed, dependency-free config code generator.
+
+You define your configuration entries ("knobs") once, in a TOML spec. knobconf
+generates code from it for each language you use. The code parses and
+validates the knobs, and every language agrees on their keys, types and
+defaults.
+
+The generated code includes everything it needs at run time. Your project
+uses knobconf only to build, and ships no knobconf library.
+
+The spec format is described in [docs/spec.md](docs/spec.md).
 
 ## Using it
 
