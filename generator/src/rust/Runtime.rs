@@ -195,6 +195,29 @@ pub trait EntryBase: ::core::marker::Sync {
     fn format_any(&self, value: &::std::sync::Arc<dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync>) -> ::std::string::String;
 }
 
+/// A condition that the values of an entry must meet, with its description.
+/// Only this module creates checks, for its entries.
+pub struct Check<T: 'static> {
+    holds: fn(&T) -> bool,
+    description: &'static str,
+}
+
+impl<T> Check<T> {
+    const fn new(holds: fn(&T) -> bool, description: &'static str) -> Self {
+        Self { holds, description }
+    }
+
+    /// Returns whether a value meets this check.
+    pub fn holds(&self, value: &T) -> bool {
+        (self.holds)(value)
+    }
+
+    /// Returns what values must be, such as ">= 1".
+    pub fn description(&self) -> &'static str {
+        self.description
+    }
+}
+
 /// A knob: a typed configuration entry with a key, a default and a doc. Only
 /// this module creates entries, as its statics.
 ///
@@ -207,16 +230,21 @@ pub struct Entry<T: Value> {
     // knobconf checked that it parses.
     default: &'static str,
     doc: &'static str,
-    value: ::core::marker::PhantomData<fn() -> T>,
+    checks: &'static [Check<T>],
 }
 
 impl<T: Value> Entry<T> {
-    const fn new(key: &'static str, default: &'static str, doc: &'static str) -> Self {
+    const fn new(
+        key: &'static str,
+        default: &'static str,
+        doc: &'static str,
+        checks: &'static [Check<T>],
+    ) -> Self {
         Self {
             key,
             default,
             doc,
-            value: ::core::marker::PhantomData,
+            checks,
         }
     }
 
@@ -233,20 +261,36 @@ impl<T: Value> Entry<T> {
     }
 
     /// Returns the value of a string form. Fails if `s` is not a valid string
-    /// form of this entry.
+    /// form of this entry, or its value does not meet the entry's checks.
     pub fn parse(&self, s: &str) -> ::core::result::Result<T, Error> {
-        T::from_knob_str(s).ok_or_else(|| Error {
-            message: ::std::format!(
-                "Invalid value '{s}' for knob '{}', expected {}",
-                self.key,
-                T::expected()
-            ),
-        })
+        let value = T::from_knob_str(s).ok_or_else(|| self.invalid(s, &T::expected()))?;
+        self.check_value(&value, s)?;
+        ::core::result::Result::Ok(value)
     }
 
     /// Returns the string form of a value.
     pub fn format(&self, value: &T) -> ::std::string::String {
         value.to_knob_string()
+    }
+
+    // Fails, naming `s` as the value, if `value` does not meet a check.
+    fn check_value(&self, value: &T, s: &str) -> ::core::result::Result<(), Error> {
+        match self.checks.iter().find(|check| !check.holds(value)) {
+            ::core::option::Option::Some(check) => ::core::result::Result::Err(self.invalid(
+                s,
+                &::std::format!("a value {}", check.description()),
+            )),
+            ::core::option::Option::None => ::core::result::Result::Ok(()),
+        }
+    }
+
+    fn invalid(&self, s: &str, expected: &str) -> Error {
+        Error {
+            message: ::std::format!(
+                "Invalid value '{s}' for knob '{}', expected {expected}",
+                self.key
+            ),
+        }
     }
 }
 
@@ -330,7 +374,16 @@ pub struct KnobsBuilder {
 
 impl KnobsBuilder {
     /// Sets the value of an entry and returns this builder.
+    ///
+    /// # Panics
+    ///
+    /// If the value does not meet the entry's checks.
     pub fn set<T: Value>(mut self, entry: &Entry<T>, value: T) -> Self {
+        if !entry.checks.is_empty() {
+            entry
+                .check_value(&value, &entry.format(&value))
+                .unwrap_or_else(|error| ::core::panic!("{error}"));
+        }
         self.values.insert(entry.key, ::std::sync::Arc::new(value));
         self
     }

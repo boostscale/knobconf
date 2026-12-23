@@ -48,3 +48,31 @@ enum = "Mode"
 values = ["LRU", "LFU", "FIFO_2"]
 default = "LFU"
 doc = "The eviction mode."
+
+[[knob]]
+key = "example.pool.threads"
+type = "int32"
+default = 4
+check = { gte = 1, lt = 1024 }
+doc = "The number of threads."
+
+[[knob]]
+key = "example.pool.idleFraction"
+type = "double"
+default = 0.5
+check = { gt = 0.0, lte = 1 }
+doc = "The fraction of threads that may be idle."
+
+[[knob]]
+key = "example.pool.offset"
+type = "int64"
+default = 0
+check = { gt = -9223372036854775808 }
+doc = "Any int64 but the smallest, which needs a special form in C++ as a bound too."
+
+[[knob]]
+key = "example.pool.name"
+type = "string"
+default = "main"
+check = { min_len = 2, max_len = 8 }
+doc = "The name of the pool, of two to eight code points."

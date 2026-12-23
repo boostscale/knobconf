@@ -93,6 +93,7 @@
     // Returns null for a string that is not a valid string form.
     private final java.util.function.Function<java.lang.String, T> parser;
     private final java.util.function.Function<T, java.lang.String> formatter;
+    private final java.util.List<Check<T>> checks;
 
     private Entry(
         java.lang.String key,
@@ -101,7 +102,8 @@
         java.lang.String doc,
         java.lang.String expected,
         java.util.function.Function<java.lang.String, T> parser,
-        java.util.function.Function<T, java.lang.String> formatter) {
+        java.util.function.Function<T, java.lang.String> formatter,
+        java.util.List<Check<T>> checks) {
       this.key = key;
       this.type = type;
       this.defaultValue = defaultValue;
@@ -109,6 +111,7 @@
       this.expected = expected;
       this.parser = parser;
       this.formatter = formatter;
+      this.checks = checks;
     }
 
     private static Entry<java.lang.Boolean> ofBool(
@@ -123,11 +126,16 @@
               s.equals("true")
                   ? java.lang.Boolean.TRUE
                   : s.equals("false") ? java.lang.Boolean.FALSE : null,
-          java.lang.String::valueOf);
+          java.lang.String::valueOf,
+          java.util.Collections.emptyList());
     }
 
+    @java.lang.SafeVarargs
     private static Entry<java.lang.Integer> ofInt32(
-        java.lang.String key, int defaultValue, java.lang.String doc) {
+        java.lang.String key,
+        int defaultValue,
+        java.lang.String doc,
+        Check<java.lang.Integer>... checks) {
       return new Entry<>(
           key,
           Type.INT32,
@@ -135,11 +143,16 @@
           doc,
           "an int32",
           s -> parseInteger(s, java.lang.Integer::valueOf),
-          java.lang.String::valueOf);
+          java.lang.String::valueOf,
+          java.util.Arrays.asList(checks));
     }
 
+    @java.lang.SafeVarargs
     private static Entry<java.lang.Long> ofInt64(
-        java.lang.String key, long defaultValue, java.lang.String doc) {
+        java.lang.String key,
+        long defaultValue,
+        java.lang.String doc,
+        Check<java.lang.Long>... checks) {
       return new Entry<>(
           key,
           Type.INT64,
@@ -147,11 +160,16 @@
           doc,
           "an int64",
           s -> parseInteger(s, java.lang.Long::valueOf),
-          java.lang.String::valueOf);
+          java.lang.String::valueOf,
+          java.util.Arrays.asList(checks));
     }
 
+    @java.lang.SafeVarargs
     private static Entry<java.lang.Double> ofDouble(
-        java.lang.String key, double defaultValue, java.lang.String doc) {
+        java.lang.String key,
+        double defaultValue,
+        java.lang.String doc,
+        Check<java.lang.Double>... checks) {
       return new Entry<>(
           key,
           Type.DOUBLE,
@@ -159,11 +177,16 @@
           doc,
           "a finite double",
           Entry::parseDouble,
-          java.lang.String::valueOf);
+          java.lang.String::valueOf,
+          java.util.Arrays.asList(checks));
     }
 
+    @java.lang.SafeVarargs
     private static Entry<java.lang.String> ofString(
-        java.lang.String key, java.lang.String defaultValue, java.lang.String doc) {
+        java.lang.String key,
+        java.lang.String defaultValue,
+        java.lang.String doc,
+        Check<java.lang.String>... checks) {
       return new Entry<>(
           key,
           Type.STRING,
@@ -171,7 +194,8 @@
           doc,
           "a string",
           java.util.function.Function.identity(),
-          java.util.function.Function.identity());
+          java.util.function.Function.identity(),
+          java.util.Arrays.asList(checks));
     }
 
     // The string forms of an enum entry are the names of its constants.
@@ -196,7 +220,8 @@
                   .filter(c -> c.name().equals(s))
                   .findFirst()
                   .orElse(null),
-          java.lang.Enum::name);
+          java.lang.Enum::name,
+          java.util.Collections.emptyList());
     }
 
     public java.lang.String key() {
@@ -223,15 +248,15 @@
     /**
      * Returns the value of a string form.
      *
-     * @throws IllegalArgumentException if {@code s} is not a valid string form of this entry
+     * @throws IllegalArgumentException if {@code s} is not a valid string form of this entry, or
+     *     its value does not meet the entry's checks
      */
     public T parse(java.lang.String s) {
       T value = parser.apply(s);
       if (value == null) {
-        throw new java.lang.IllegalArgumentException(
-            java.lang.String.format(
-                "Invalid value '%s' for knob '%s', expected %s", s, key, expected));
+        throw invalid(s, expected);
       }
+      checkValue(value, s);
       return value;
     }
 
@@ -243,6 +268,29 @@
     @java.lang.Override
     public java.lang.String toString() {
       return key;
+    }
+
+    // Throws IllegalArgumentException if value does not meet a check.
+    private void checkValue(T value) {
+      if (!checks.isEmpty()) {
+        checkValue(value, format(value));
+      }
+    }
+
+    // Throws IllegalArgumentException, naming s as the value, if value does not meet a check.
+    private void checkValue(T value, java.lang.String s) {
+      for (Check<T> check : checks) {
+        if (!check.holds(value)) {
+          throw invalid(s, "a value " + check.description());
+        }
+      }
+    }
+
+    private java.lang.IllegalArgumentException invalid(
+        java.lang.String s, java.lang.String expected) {
+      return new java.lang.IllegalArgumentException(
+          java.lang.String.format(
+              "Invalid value '%s' for knob '%s', expected %s", s, key, expected));
     }
 
     private static <N> N parseInteger(
@@ -264,6 +312,37 @@
       }
       double value = java.lang.Double.parseDouble(s);
       return java.lang.Double.isInfinite(value) ? null : value;
+    }
+  }
+
+  /**
+   * A condition that the values of an entry must meet, with its description. Only this class
+   * creates checks, for its entries.
+   *
+   * @param <T> the type of the values
+   */
+  public static final class Check<T> {
+    private final java.util.function.Predicate<T> holds;
+    private final java.lang.String description;
+
+    private Check(java.util.function.Predicate<T> holds, java.lang.String description) {
+      this.holds = holds;
+      this.description = description;
+    }
+
+    private static <T> Check<T> of(
+        java.util.function.Predicate<T> holds, java.lang.String description) {
+      return new Check<>(holds, description);
+    }
+
+    /** Returns whether a value meets this check. */
+    public boolean holds(T value) {
+      return holds.test(value);
+    }
+
+    /** Returns what values must be, such as {@code ">= 1"}. */
+    public java.lang.String description() {
+      return description;
     }
   }
 
@@ -326,9 +405,12 @@
        * Sets the value of an entry and returns this builder.
        *
        * @throws NullPointerException if the value is null
+       * @throws IllegalArgumentException if the value does not meet the entry's checks
        */
       public <T> Builder set(Entry<T> entry, T value) {
-        values.put(entry, java.util.Objects.requireNonNull(value, "value"));
+        java.util.Objects.requireNonNull(value, "value");
+        entry.checkValue(value);
+        values.put(entry, value);
         return this;
       }
 

@@ -7,6 +7,8 @@ use heck::ToShoutySnakeCase;
 use regex::Regex;
 use serde::Deserialize;
 
+use crate::checks::{self, Check};
+
 /// A spec that passed every check in docs/spec.md.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -59,9 +61,16 @@ pub struct Knob {
     pub doc: String,
     #[serde(flatten)]
     pub value: Value,
+    /// The `check` table, as written.
+    #[serde(default, rename = "check")]
+    check_table: toml::Table,
     /// The key without the prefix, in upper snake case. Set by parse().
     #[serde(skip)]
     pub constant: String,
+    /// The checks of the `check` table, in the order of checks::KINDS. Set by
+    /// parse().
+    #[serde(skip)]
+    pub checks: Vec<Box<dyn Check>>,
 }
 
 /// The type of a knob together with its default.
@@ -91,9 +100,34 @@ pub enum Value {
     },
 }
 
+/// The type of a knob.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Type {
+    Bool,
+    Int32,
+    Int64,
+    Double,
+    String,
+    Enum,
+}
+
+impl Value {
+    pub fn ty(&self) -> Type {
+        match self {
+            Value::Bool { .. } => Type::Bool,
+            Value::Int32 { .. } => Type::Int32,
+            Value::Int64 { .. } => Type::Int64,
+            Value::Double { .. } => Type::Double,
+            Value::String { .. } => Type::String,
+            Value::Enum { .. } => Type::Enum,
+        }
+    }
+}
+
 /// The names of the generated runtime types, which an enum declared next to
 /// them cannot take.
-const RESERVED_ENUM_NAMES: [&str; 7] = [
+const RESERVED_ENUM_NAMES: [&str; 8] = [
+    "Check",
     "Entry",
     "EntryBase",
     "Error",
@@ -212,6 +246,7 @@ fn check_knob(prefix: &str, knob: &mut Knob) -> Result<()> {
         "the key must be the prefix followed by segments matching {SEGMENT}, separated by '.'"
     );
     knob.constant = rest.to_shouty_snake_case();
+    knob.checks = checks::parse(&knob.check_table, &knob.value)?;
     ensure!(!knob.doc.trim().is_empty(), "doc must not be empty");
     match &knob.value {
         Value::Double { default } => ensure!(default.is_finite(), "default must be finite"),
@@ -318,6 +353,30 @@ mod tests {
     }
 
     #[test]
+    fn test_parse_checks() {
+        let text = format!(
+            "{HEADER}\
+             [[knob]]\nkey = \"app.i\"\ntype = \"int32\"\ndefault = 4\ncheck = {{ gte = 1, lt = 1024 }}\ndoc = \"d\"\n\
+             [[knob]]\nkey = \"app.d\"\ntype = \"double\"\ndefault = 0.5\ncheck = {{ gt = 0, lte = 1.0 }}\ndoc = \"d\"\n\
+             [[knob]]\nkey = \"app.s\"\ntype = \"string\"\ndefault = \"ab\"\ncheck = {{ min_len = 2, max_len = 8 }}\ndoc = \"d\"\n"
+        );
+        let spec = parse(&text).unwrap();
+        let describe = |knob: &Knob| -> Vec<String> {
+            knob.checks.iter().map(|check| check.describe()).collect()
+        };
+        assert_eq!(describe(&spec.knobs[0]), [">= 1", "< 1024"]);
+        assert_eq!(describe(&spec.knobs[1]), ["> 0", "<= 1"]);
+        assert_eq!(
+            describe(&spec.knobs[2]),
+            ["of length >= 2", "of length <= 8"]
+        );
+        assert_eq!(
+            checks::sentence(&spec.knobs[0].checks).unwrap(),
+            "Must be >= 1 and < 1024."
+        );
+    }
+
+    #[test]
     fn test_rejects_invalid_specs() {
         let ok = "key = \"app.a\"\ntype = \"int32\"\ndefault = 1\ndoc = \"d\"";
         let cases = [
@@ -384,6 +443,78 @@ mod tests {
             (
                 knob("key = \"app.a\"\ntype = \"string\"\ndefault = 1\ndoc = \"d\""),
                 "expected a string",
+            ),
+            (
+                knob(
+                    "key = \"app.a\"\ntype = \"bool\"\ndefault = true\ncheck = { gte = 1 }\ndoc = \"d\"",
+                ),
+                "check: 'gte' does not apply to a knob of type Bool",
+            ),
+            (
+                knob(
+                    "key = \"app.a\"\ntype = \"int32\"\ndefault = 1\ncheck = { min_len = 1 }\ndoc = \"d\"",
+                ),
+                "check: 'min_len' does not apply to a knob of type Int32",
+            ),
+            (
+                knob(
+                    "key = \"app.a\"\ntype = \"string\"\ndefault = \"a\"\ncheck = { min_len = -1 }\ndoc = \"d\"",
+                ),
+                "must be an integer >= 0",
+            ),
+            (
+                knob(
+                    "key = \"app.a\"\ntype = \"string\"\ndefault = \"é\"\ncheck = { min_len = 2 }\ndoc = \"d\"",
+                ),
+                "the default must meet check 'min_len' = 2",
+            ),
+            (
+                knob(
+                    "key = \"app.a\"\ntype = \"string\"\ndefault = \"abc\"\ncheck = { max_len = 2 }\ndoc = \"d\"",
+                ),
+                "the default must meet check 'max_len' = 2",
+            ),
+            (
+                knob(
+                    "key = \"app.a\"\ntype = \"int32\"\ndefault = 1\ncheck = { min = 0 }\ndoc = \"d\"",
+                ),
+                "check: unknown kind 'min'",
+            ),
+            (
+                knob(
+                    "key = \"app.a\"\ntype = \"int32\"\ndefault = 1\ncheck = { gte = 2147483648 }\ndoc = \"d\"",
+                ),
+                "must be an int32",
+            ),
+            (
+                knob(
+                    "key = \"app.a\"\ntype = \"int64\"\ndefault = 1\ncheck = { gte = 0.5 }\ndoc = \"d\"",
+                ),
+                "must be a number of the knob's type",
+            ),
+            (
+                knob(
+                    "key = \"app.a\"\ntype = \"int64\"\ndefault = 4\ncheck = { gt = 5, lt = 3 }\ndoc = \"d\"",
+                ),
+                "the default must meet check 'gt' = 5",
+            ),
+            (
+                knob(
+                    "key = \"app.a\"\ntype = \"int32\"\ndefault = 0\ncheck = { gte = 1 }\ndoc = \"d\"",
+                ),
+                "the default must meet check 'gte' = 1",
+            ),
+            (
+                knob(
+                    "key = \"app.a\"\ntype = \"double\"\ndefault = 1.0\ncheck = { lt = 1.0 }\ndoc = \"d\"",
+                ),
+                "the default must meet check 'lt' = 1.0",
+            ),
+            (
+                knob(
+                    "key = \"app.a\"\ntype = \"double\"\ndefault = 1.0\ncheck = { lt = nan }\ndoc = \"d\"",
+                ),
+                "must be finite",
             ),
             (
                 knob("key = \"app.a\"\ntype = \"int32\"\nenum = \"E\"\ndefault = 1\ndoc = \"d\""),

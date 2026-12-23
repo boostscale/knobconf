@@ -47,8 +47,8 @@ impl Value for {{ e.name }} {
 {% endfor %}
 {% for k in knobs %}
 
-#[doc = {{ k.doc }}]
-pub static {{ k.constant }}: Entry<{{ k.ty }}> = Entry::new({{ k.key }}, {{ k.default }}, {{ k.doc }});
+#[doc = {{ k.doc_comment }}]
+pub static {{ k.constant }}: Entry<{{ k.ty }}> = Entry::new({{ k.key }}, {{ k.default }}, {{ k.doc }}, {{ k.checks }});
 {% endfor %}
 
 /// Returns the entries, in spec order.

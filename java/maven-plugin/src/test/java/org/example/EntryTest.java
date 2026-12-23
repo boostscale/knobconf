@@ -70,6 +70,55 @@ public class EntryTest {
     assertThrows(IllegalArgumentException.class, () -> entry.parse(value));
   }
 
+  @Test
+  public void testParseChecksBounds() {
+    assertEquals(1, ExampleConfig.POOL_THREADS.parse("1"));
+    assertEquals(1023, ExampleConfig.POOL_THREADS.parse("1023"));
+    assertEquals(1.0, ExampleConfig.POOL_IDLE_FRACTION.parse("1"));
+    assertEquals(Long.MIN_VALUE + 1, ExampleConfig.POOL_OFFSET.parse("-9223372036854775807"));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "pool.threads, 0",
+    "pool.threads, 1024",
+    "pool.idleFraction, -0.0",
+    "pool.idleFraction, 1.5",
+    "pool.offset, -9223372036854775808",
+  })
+  public void testParseRejectsValuesOutOfBounds(String key, String value) {
+    Entry<?> entry =
+        ExampleConfig.entries().stream()
+            .filter(e -> e.key().equals("example." + key))
+            .findFirst()
+            .get();
+    assertThrows(IllegalArgumentException.class, () -> entry.parse(value));
+  }
+
+  // Strings are as long as their Unicode code points: \u00e9 is one code point in two UTF-8
+  // bytes, and \uD83D\uDE00 one in four bytes and two UTF-16 units.
+  @Test
+  public void testParseChecksLengthInCodePoints() {
+    assertEquals("ab", ExampleConfig.POOL_NAME.parse("ab"));
+    assertEquals("\u00e9\u00e9", ExampleConfig.POOL_NAME.parse("\u00e9\u00e9"));
+    assertThrows(IllegalArgumentException.class, () -> ExampleConfig.POOL_NAME.parse("\u00e9"));
+    assertThrows(
+        IllegalArgumentException.class, () -> ExampleConfig.POOL_NAME.parse("\uD83D\uDE00"));
+    String eightEmoji = String.join("", java.util.Collections.nCopies(8, "\uD83D\uDE00"));
+    assertEquals(eightEmoji, ExampleConfig.POOL_NAME.parse(eightEmoji));
+    assertThrows(IllegalArgumentException.class, () -> ExampleConfig.POOL_NAME.parse("abcdefghi"));
+  }
+
+  @Test
+  public void testParseNamesTheFailedCheck() {
+    IllegalArgumentException e =
+        assertThrows(
+            IllegalArgumentException.class, () -> ExampleConfig.POOL_THREADS.parse("1024"));
+    assertEquals(
+        "Invalid value '1024' for knob 'example.pool.threads', expected a value < 1024",
+        e.getMessage());
+  }
+
   @ParameterizedTest
   @CsvSource({"0.75", "-0.0", "1.0E20", "4.9E-324", "1.7976931348623157E308"})
   public void testDoubleRoundTrip(double value) {

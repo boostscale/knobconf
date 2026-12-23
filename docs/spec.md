@@ -57,8 +57,9 @@ The generator fails on any field this document does not define.
 | `type`    | string | yes | One of `bool`, `int32`, `int64`, `double`, `string`, `enum`. |
 | `default` | TOML value | yes | The value used when the key is unset. See [Types](#types). |
 | `doc`     | string | yes | One or more sentences for the users of the knob. Must not be empty. |
-| `enum`    | string | `enum` only | The name of the generated enum type, matching `[A-Z][A-Za-z0-9]*`. Each name is declared by exactly one knob, and differs from every constant name, from the Java class name and from the runtime's type names: `Entry`, `EntryBase`, `Error`, `Knobs`, `KnobsBuilder`, `Type` and `Value`. |
+| `enum`    | string | `enum` only | The name of the generated enum type, matching `[A-Z][A-Za-z0-9]*`. Each name is declared by exactly one knob, and differs from every constant name, from the Java class name and from the runtime's type names: `Check`, `Entry`, `EntryBase`, `Error`, `Knobs`, `KnobsBuilder`, `Type` and `Value`. |
 | `values`  | array of strings | `enum` only | The enum values, at least one, unique, each matching `[A-Z][A-Z0-9_]*`. |
+| `check`   | table  | no | Conditions that the values must meet. See [Checks](#checks). |
 
 ## Keys
 
@@ -91,6 +92,44 @@ language, and formatting produces them.
 | `double` | float or integer, finite | `-?(0\|[1-9][0-9]*)(\.[0-9]+)?([eE][-+]?[0-9]+)?`, finite. Formatting produces a form that parses back to the same value; its text differs between languages, for example `1e+20` in C++, `1e20` in Rust and `1.0E20` in Java. |
 | `string` | string | The string itself. |
 | `enum`   | string, one of `values` | One of `values`, case-sensitive. |
+
+## Checks
+
+A knob can limit its values with a `check` table:
+
+```toml
+[[knob]]
+key = "app.threads"
+type = "int32"
+default = 4
+check = { gte = 1, lt = 1024 }
+doc = "The number of worker threads."
+```
+
+| Key       | Knob types | Value | Values must be |
+|-----------|------------|-------|----------------|
+| `gt`      | `int32`, `int64`, `double` | a number of the knob's type | greater than the bound. |
+| `gte`     | `int32`, `int64`, `double` | a number of the knob's type | greater than or equal to the bound. |
+| `lt`      | `int32`, `int64`, `double` | a number of the knob's type | less than the bound. |
+| `lte`     | `int32`, `int64`, `double` | a number of the knob's type | less than or equal to the bound. |
+| `min_len` | `string` | an integer >= 0 | at least as long as the bound, in Unicode code points. |
+| `max_len` | `string` | an integer >= 0 | at most as long as the bound, in Unicode code points. |
+
+A number of the knob's type is an integer in its range for `int32` and
+`int64`, and a finite float or an integer for `double`. A value must meet every
+check. The default must too, so a knob always allows a value, and checks that
+no value can meet together, such as `gt = 5` with `lt = 3`, fail. The generator
+fails on any other key, and on a key that does not apply to the knob's type.
+
+Lengths count Unicode code points in every language, so `é` has length 1,
+although it is two bytes in a C++ or Rust string, and so has `😀`, although it is
+two UTF-16 units in a Java string.
+
+Parsing a value that does not meet a check fails like an invalid string form,
+for example `Invalid value '0' for knob 'app.threads', expected a value >= 1`.
+So does setting it with `Builder.set`. The generated docs, which are Rust doc
+attributes and Javadoc, end with the checks, such as `Must be >= 1 and < 1024.`,
+while `doc()` returns the spec's `doc` unchanged.
 
 ## Generated code
 
@@ -211,11 +250,15 @@ language's conventions: Rust writes them in snake case, such as `to_map()`,
 names `type()` `value_type()` because `type` is a keyword, and names the
 builder `KnobsBuilder`.
 
+- `Check<T>`: a condition that the values of an entry must meet. Only the
+  generated code creates checks.
+  - `holds(value)` returns whether a value meets it.
+  - `description()` returns what values must be, such as `>= 1`.
 - `Entry<T>`: one knob. Only the generated code creates entries.
   - `key()`, `type()`, `doc()`, `defaultValue()`, and `defaultString()`,
     which returns the string form of the default.
   - `parse(string)` returns the value of a string form. Throws on an invalid
-    one.
+    one, or on a value that does not meet the entry's checks.
   - `format(value)` returns the string form of a value.
 - `Knobs`: an immutable set of values for the entries of one spec.
   - `get(entry)` returns the value set for the entry, or its default if none
@@ -224,7 +267,8 @@ builder `KnobsBuilder`.
     knobs are left out.
   - `toBuilder()` returns a builder holding the same values.
   - `Knobs.Builder.set(entry, value)` sets a value and returns the builder.
-    `build()` returns the knobs.
+    Throws on a value that does not meet the entry's checks, and panics in
+    Rust. `build()` returns the knobs.
 
 Untyped input enters only through `parse(map)`, which checks every key and
 value, or `parseByPrefix(map)`, which does the same for the keys that start

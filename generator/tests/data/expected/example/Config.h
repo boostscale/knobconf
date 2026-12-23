@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <any>
 #include <charconv>
 #include <cmath>
@@ -130,6 +131,29 @@ inline void checkEntry(const EntryBase& entry);
 
 } // namespace detail
 
+/// A condition that the values of an entry must meet, with its description.
+/// The generated code creates the checks of each entry.
+template <typename T>
+class Check {
+ public:
+  Check(bool (*holds)(const T&), std::string description)
+      : holds_(holds), description_(std::move(description)) {}
+
+  /// Returns whether a value meets this check.
+  bool holds(const T& value) const {
+    return holds_(value);
+  }
+
+  /// Returns what values must be, such as ">= 1".
+  const std::string& description() const {
+    return description_;
+  }
+
+ private:
+  bool (*holds_)(const T&);
+  std::string description_;
+};
+
 /// A knob: a typed configuration entry with a key, a default and a doc. The
 /// generated code creates the entries of this namespace as constants.
 ///
@@ -139,10 +163,16 @@ inline void checkEntry(const EntryBase& entry);
 template <typename T>
 class Entry final : public EntryBase {
  public:
-  /// Creates an entry of a type that is not an enum.
-  Entry(std::string key, T defaultValue, std::string doc)
+  /// Creates an entry of a type that is not an enum, whose values must meet
+  /// the checks.
+  Entry(
+      std::string key,
+      T defaultValue,
+      std::string doc,
+      std::vector<Check<T>> checks = {})
       : EntryBase(std::move(key), detail::typeOf<T>(), std::move(doc)),
-        defaultValue_(std::move(defaultValue)) {
+        defaultValue_(std::move(defaultValue)),
+        checks_(std::move(checks)) {
     static_assert(
         !std::is_enum_v<T>, "An enum entry needs the names of its values");
   }
@@ -169,8 +199,19 @@ class Entry final : public EntryBase {
   }
 
   /// Returns the value of a string form. Throws Error if s is not a valid
-  /// string form of this entry.
-  T parse(std::string_view s) const;
+  /// string form of this entry, or its value does not meet the entry's checks.
+  T parse(std::string_view s) const {
+    T value = parseForm(s);
+    checkValue(value, s);
+    return value;
+  }
+
+  /// Throws Error if a value does not meet the checks of this entry.
+  void checkValue(const T& value) const {
+    if (!checks_.empty()) {
+      checkValue(value, format(value));
+    }
+  }
 
   /// Returns the string form of a value.
   std::string format(const T& value) const;
@@ -184,6 +225,19 @@ class Entry final : public EntryBase {
     return format(std::any_cast<const T&>(value));
   }
 
+  // Returns the value of a string form, without the checks. Throws Error if s
+  // is not a valid string form.
+  T parseForm(std::string_view s) const;
+
+  // Throws Error, naming s as the value, if value does not meet a check.
+  void checkValue(const T& value, std::string_view s) const {
+    for (const auto& check : checks_) {
+      if (!check.holds(value)) {
+        fail(s, "a value " + check.description());
+      }
+    }
+  }
+
   [[noreturn]] void fail(std::string_view s, const std::string& expected)
       const {
     throw Error(
@@ -194,6 +248,7 @@ class Entry final : public EntryBase {
   const T defaultValue_;
   // The names of the enum values, indexed by value. Empty for other types.
   const std::vector<std::string> names_;
+  const std::vector<Check<T>> checks_;
 };
 
 /// An immutable set of values for the entries of this namespace. A knob with
@@ -204,7 +259,8 @@ class Knobs {
   class Builder {
    public:
     /// Sets the value of an entry and returns this builder. Throws Error if
-    /// the entry is not one of this namespace's.
+    /// the entry is not one of this namespace's, or the value does not meet
+    /// its checks.
     template <typename T>
     Builder& set(
         const Entry<T>& entry,
@@ -252,7 +308,7 @@ class Knobs {
 inline Knobs::Builder builder();
 
 template <typename T>
-T Entry<T>::parse(std::string_view s) const {
+T Entry<T>::parseForm(std::string_view s) const {
   if constexpr (std::is_same_v<T, bool>) {
     if (s == "true") {
       return true;
@@ -327,6 +383,7 @@ Knobs::Builder& Knobs::Builder::set(
     const Entry<T>& entry,
     typename detail::Identity<T>::type value) {
   detail::checkEntry(entry);
+  entry.checkValue(value);
   values_[&entry] = std::move(value);
   return *this;
 }
@@ -373,6 +430,33 @@ inline const Entry<Mode> CACHE_MODE{
     {"LRU", "LFU", "FIFO_2"},
     "The eviction mode."};
 
+inline const Entry<std::int32_t> POOL_THREADS{
+    "example.pool.threads",
+    4,
+    "The number of threads.",
+    {Check<std::int32_t>([](const std::int32_t& v) { return v >= 1; }, ">= 1"),
+     Check<std::int32_t>([](const std::int32_t& v) { return v < 1024; }, "< 1024")}};
+
+inline const Entry<double> POOL_IDLE_FRACTION{
+    "example.pool.idleFraction",
+    0.5,
+    "The fraction of threads that may be idle.",
+    {Check<double>([](const double& v) { return v > 0.0; }, "> 0"),
+     Check<double>([](const double& v) { return v <= 1.0; }, "<= 1")}};
+
+inline const Entry<std::int64_t> POOL_OFFSET{
+    "example.pool.offset",
+    0,
+    "Any int64 but the smallest, which needs a special form in C++ as a bound too.",
+    {Check<std::int64_t>([](const std::int64_t& v) { return v > INT64_MIN; }, "> -9223372036854775808")}};
+
+inline const Entry<std::string> POOL_NAME{
+    "example.pool.name",
+    "main",
+    "The name of the pool, of two to eight code points.",
+    {Check<std::string>([](const std::string& v) { return std::count_if(v.begin(), v.end(), [](char c) { return (static_cast<unsigned char>(c) & 0xC0) != 0x80; }) >= 2; }, "of length >= 2"),
+     Check<std::string>([](const std::string& v) { return std::count_if(v.begin(), v.end(), [](char c) { return (static_cast<unsigned char>(c) & 0xC0) != 0x80; }) <= 8; }, "of length <= 8")}};
+
 inline const std::vector<const EntryBase*>& entries() {
   static const std::vector<const EntryBase*> all{
       &CACHE_ENABLED,
@@ -381,6 +465,10 @@ inline const std::vector<const EntryBase*>& entries() {
       &CACHE_LOAD_FACTOR,
       &CACHE_PATH,
       &CACHE_MODE,
+      &POOL_THREADS,
+      &POOL_IDLE_FRACTION,
+      &POOL_OFFSET,
+      &POOL_NAME,
   };
   return all;
 }

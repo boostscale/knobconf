@@ -70,6 +70,50 @@ TEST(EntryTest, parseRejectsInvalidForms) {
   }
 }
 
+TEST(EntryTest, parseChecksBounds) {
+  EXPECT_EQ(POOL_THREADS.parse("1"), 1);
+  EXPECT_EQ(POOL_THREADS.parse("1023"), 1023);
+  EXPECT_EQ(POOL_IDLE_FRACTION.parse("1"), 1.0);
+  EXPECT_EQ(
+      POOL_OFFSET.parse("-9223372036854775807"),
+      std::numeric_limits<std::int64_t>::min() + 1);
+  const std::pair<std::string, std::string> cases[] = {
+      {"pool.threads", "0"},
+      {"pool.threads", "1024"},
+      {"pool.idleFraction", "-0.0"},
+      {"pool.idleFraction", "1.5"},
+      {"pool.offset", "-9223372036854775808"},
+  };
+  for (const auto& [key, value] : cases) {
+    EXPECT_THROW(parse({{"example." + key, value}}), Error)
+        << key << " = " << value;
+  }
+}
+
+// Strings are as long as their Unicode code points: \xc3\xa9 is one code point
+// in two UTF-8 bytes, and \xf0\x9f\x98\x80 one in four bytes and two UTF-16
+// units.
+TEST(EntryTest, parseChecksLengthInCodePoints) {
+  EXPECT_EQ(POOL_NAME.parse("ab"), "ab");
+  EXPECT_EQ(POOL_NAME.parse("\xc3\xa9\xc3\xa9"), "\xc3\xa9\xc3\xa9");
+  EXPECT_THROW(POOL_NAME.parse("\xc3\xa9"), Error);
+  EXPECT_THROW(POOL_NAME.parse("\xf0\x9f\x98\x80"), Error);
+  const std::string eightEmoji = "\xf0\x9f\x98\x80\xf0\x9f\x98\x80\xf0\x9f\x98\x80\xf0\x9f\x98\x80\xf0\x9f\x98\x80\xf0\x9f\x98\x80\xf0\x9f\x98\x80\xf0\x9f\x98\x80";
+  EXPECT_EQ(POOL_NAME.parse(eightEmoji), eightEmoji);
+  EXPECT_THROW(POOL_NAME.parse("abcdefghi"), Error);
+}
+
+TEST(EntryTest, parseNamesTheFailedCheck) {
+  try {
+    POOL_THREADS.parse("1024");
+    FAIL();
+  } catch (const Error& e) {
+    EXPECT_STREQ(
+        e.what(),
+        "Invalid value '1024' for knob 'example.pool.threads', expected a value < 1024");
+  }
+}
+
 TEST(EntryTest, doubleRoundTrip) {
   for (double value :
        {0.75, -0.0, 1e20, 4.9e-324, std::numeric_limits<double>::max()}) {
@@ -135,6 +179,18 @@ TEST(KnobsTest, toBuilderKeepsKnobsUnchanged) {
   Knobs updated = knobs.toBuilder().set(CACHE_MAX_BYTES, 2).build();
   EXPECT_EQ(knobs.get(CACHE_MAX_BYTES), 1);
   EXPECT_EQ(updated.get(CACHE_MAX_BYTES), 2);
+}
+
+TEST(KnobsTest, setChecksBounds) {
+  EXPECT_EQ(builder().set(POOL_THREADS, 8).build().get(POOL_THREADS), 8);
+  try {
+    builder().set(POOL_THREADS, 0);
+    FAIL();
+  } catch (const Error& e) {
+    EXPECT_STREQ(
+        e.what(),
+        "Invalid value '0' for knob 'example.pool.threads', expected a value >= 1");
+  }
 }
 
 TEST(KnobsTest, rejectsEntryOfAnotherSpec) {

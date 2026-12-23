@@ -45,33 +45,49 @@ impl Value for Mode {
 }
 
 #[doc = "Whether the cache is enabled."]
-pub static CACHE_ENABLED: Entry<bool> = Entry::new("example.cache.enabled", "true", "Whether the cache is enabled.");
+pub static CACHE_ENABLED: Entry<bool> = Entry::new("example.cache.enabled", "true", "Whether the cache is enabled.", &[]);
 
 #[doc = "The smallest int32, which C++ and Java must both accept as a literal."]
-pub static CACHE_MIN_SIZE: Entry<i32> = Entry::new("example.cache.minSize", "-2147483648", "The smallest int32, which C++ and Java must both accept as a literal.");
+pub static CACHE_MIN_SIZE: Entry<i32> = Entry::new("example.cache.minSize", "-2147483648", "The smallest int32, which C++ and Java must both accept as a literal.", &[]);
 
 #[doc = "The smallest int64, which needs a special form in C++."]
-pub static CACHE_MAX_BYTES: Entry<i64> = Entry::new("example.cache.maxBytes", "-9223372036854775808", "The smallest int64, which needs a special form in C++.");
+pub static CACHE_MAX_BYTES: Entry<i64> = Entry::new("example.cache.maxBytes", "-9223372036854775808", "The smallest int64, which needs a special form in C++.", &[]);
 
 #[doc = "The load factor of the cache. This doc is long enough to need more than one line in the generated Javadoc."]
-pub static CACHE_LOAD_FACTOR: Entry<f64> = Entry::new("example.cache.loadFactor", "0.75", "The load factor of the cache. This doc is long enough to need more than one line in the generated Javadoc.");
+pub static CACHE_LOAD_FACTOR: Entry<f64> = Entry::new("example.cache.loadFactor", "0.75", "The load factor of the cache. This doc is long enough to need more than one line in the generated Javadoc.", &[]);
 
 #[doc = "Escapes in docs: <b> & @param */ C:\\users é."]
-pub static CACHE_PATH: Entry<::std::string::String> = Entry::new("example.cache.path", "C:\\tmp\\\"cache\"\né", "Escapes in docs: <b> & @param */ C:\\users é.");
+pub static CACHE_PATH: Entry<::std::string::String> = Entry::new("example.cache.path", "C:\\tmp\\\"cache\"\né", "Escapes in docs: <b> & @param */ C:\\users é.", &[]);
 
 #[doc = "The eviction mode."]
-pub static CACHE_MODE: Entry<Mode> = Entry::new("example.cache.mode", "LFU", "The eviction mode.");
+pub static CACHE_MODE: Entry<Mode> = Entry::new("example.cache.mode", "LFU", "The eviction mode.", &[]);
+
+#[doc = "The number of threads. Must be >= 1 and < 1024."]
+pub static POOL_THREADS: Entry<i32> = Entry::new("example.pool.threads", "4", "The number of threads.", &[Check::new(|v: &i32| *v >= 1, ">= 1"), Check::new(|v: &i32| *v < 1024, "< 1024")]);
+
+#[doc = "The fraction of threads that may be idle. Must be > 0 and <= 1."]
+pub static POOL_IDLE_FRACTION: Entry<f64> = Entry::new("example.pool.idleFraction", "0.5", "The fraction of threads that may be idle.", &[Check::new(|v: &f64| *v > 0.0, "> 0"), Check::new(|v: &f64| *v <= 1.0, "<= 1")]);
+
+#[doc = "Any int64 but the smallest, which needs a special form in C++ as a bound too. Must be > -9223372036854775808."]
+pub static POOL_OFFSET: Entry<i64> = Entry::new("example.pool.offset", "0", "Any int64 but the smallest, which needs a special form in C++ as a bound too.", &[Check::new(|v: &i64| *v > -9223372036854775808, "> -9223372036854775808")]);
+
+#[doc = "The name of the pool, of two to eight code points. Must be of length >= 2 and of length <= 8."]
+pub static POOL_NAME: Entry<::std::string::String> = Entry::new("example.pool.name", "main", "The name of the pool, of two to eight code points.", &[Check::new(|v: &::std::string::String| v.chars().count() >= 2, "of length >= 2"), Check::new(|v: &::std::string::String| v.chars().count() <= 8, "of length <= 8")]);
 
 /// Returns the entries, in spec order.
 pub fn entries() -> &'static [&'static dyn EntryBase] {
     // Starts with "__", which no knob constant does.
-    static __ENTRIES: [&dyn EntryBase; 6] = [
+    static __ENTRIES: [&dyn EntryBase; 10] = [
         &CACHE_ENABLED,
         &CACHE_MIN_SIZE,
         &CACHE_MAX_BYTES,
         &CACHE_LOAD_FACTOR,
         &CACHE_PATH,
         &CACHE_MODE,
+        &POOL_THREADS,
+        &POOL_IDLE_FRACTION,
+        &POOL_OFFSET,
+        &POOL_NAME,
     ];
     &__ENTRIES
 }
@@ -276,6 +292,29 @@ pub trait EntryBase: ::core::marker::Sync {
     fn format_any(&self, value: &::std::sync::Arc<dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync>) -> ::std::string::String;
 }
 
+/// A condition that the values of an entry must meet, with its description.
+/// Only this module creates checks, for its entries.
+pub struct Check<T: 'static> {
+    holds: fn(&T) -> bool,
+    description: &'static str,
+}
+
+impl<T> Check<T> {
+    const fn new(holds: fn(&T) -> bool, description: &'static str) -> Self {
+        Self { holds, description }
+    }
+
+    /// Returns whether a value meets this check.
+    pub fn holds(&self, value: &T) -> bool {
+        (self.holds)(value)
+    }
+
+    /// Returns what values must be, such as ">= 1".
+    pub fn description(&self) -> &'static str {
+        self.description
+    }
+}
+
 /// A knob: a typed configuration entry with a key, a default and a doc. Only
 /// this module creates entries, as its statics.
 ///
@@ -288,16 +327,21 @@ pub struct Entry<T: Value> {
     // knobconf checked that it parses.
     default: &'static str,
     doc: &'static str,
-    value: ::core::marker::PhantomData<fn() -> T>,
+    checks: &'static [Check<T>],
 }
 
 impl<T: Value> Entry<T> {
-    const fn new(key: &'static str, default: &'static str, doc: &'static str) -> Self {
+    const fn new(
+        key: &'static str,
+        default: &'static str,
+        doc: &'static str,
+        checks: &'static [Check<T>],
+    ) -> Self {
         Self {
             key,
             default,
             doc,
-            value: ::core::marker::PhantomData,
+            checks,
         }
     }
 
@@ -314,20 +358,36 @@ impl<T: Value> Entry<T> {
     }
 
     /// Returns the value of a string form. Fails if `s` is not a valid string
-    /// form of this entry.
+    /// form of this entry, or its value does not meet the entry's checks.
     pub fn parse(&self, s: &str) -> ::core::result::Result<T, Error> {
-        T::from_knob_str(s).ok_or_else(|| Error {
-            message: ::std::format!(
-                "Invalid value '{s}' for knob '{}', expected {}",
-                self.key,
-                T::expected()
-            ),
-        })
+        let value = T::from_knob_str(s).ok_or_else(|| self.invalid(s, &T::expected()))?;
+        self.check_value(&value, s)?;
+        ::core::result::Result::Ok(value)
     }
 
     /// Returns the string form of a value.
     pub fn format(&self, value: &T) -> ::std::string::String {
         value.to_knob_string()
+    }
+
+    // Fails, naming `s` as the value, if `value` does not meet a check.
+    fn check_value(&self, value: &T, s: &str) -> ::core::result::Result<(), Error> {
+        match self.checks.iter().find(|check| !check.holds(value)) {
+            ::core::option::Option::Some(check) => ::core::result::Result::Err(self.invalid(
+                s,
+                &::std::format!("a value {}", check.description()),
+            )),
+            ::core::option::Option::None => ::core::result::Result::Ok(()),
+        }
+    }
+
+    fn invalid(&self, s: &str, expected: &str) -> Error {
+        Error {
+            message: ::std::format!(
+                "Invalid value '{s}' for knob '{}', expected {expected}",
+                self.key
+            ),
+        }
     }
 }
 
@@ -411,7 +471,16 @@ pub struct KnobsBuilder {
 
 impl KnobsBuilder {
     /// Sets the value of an entry and returns this builder.
+    ///
+    /// # Panics
+    ///
+    /// If the value does not meet the entry's checks.
     pub fn set<T: Value>(mut self, entry: &Entry<T>, value: T) -> Self {
+        if !entry.checks.is_empty() {
+            entry
+                .check_value(&value, &entry.format(&value))
+                .unwrap_or_else(|error| ::core::panic!("{error}"));
+        }
         self.values.insert(entry.key, ::std::sync::Arc::new(value));
         self
     }

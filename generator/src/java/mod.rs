@@ -5,12 +5,13 @@ use std::path::PathBuf;
 use anyhow::{Context as _, Result};
 use serde::Serialize;
 
-use crate::Output;
+use crate::checks;
 use crate::spec::{Spec, Value};
+use crate::{Lang, Output};
 
-const TEMPLATE: &str = include_str!("templates/java/Class.java.jinja");
+const TEMPLATE: &str = include_str!("Class.java.jinja");
 /// The part of the generated class that does not depend on the spec.
-const RUNTIME: &str = include_str!("templates/java/Runtime.java");
+const RUNTIME: &str = include_str!("Runtime.java");
 
 /// The width of a doc line, so that with its `   * ` prefix it fits in 80
 /// columns.
@@ -77,10 +78,21 @@ pub fn generate(spec: &Spec, spec_name: &str) -> Result<Output> {
         };
         args.push(default);
         args.push(string_literal(&knob.doc));
+        for check in &knob.checks {
+            args.push(format!(
+                "Check.of(v -> {}, {})",
+                check.condition(Lang::Java, knob.value.ty()),
+                string_literal(&check.describe())
+            ));
+        }
+        let doc = match checks::sentence(&knob.checks) {
+            Some(sentence) => format!("{} {sentence}", knob.doc),
+            None => knob.doc.clone(),
+        };
         let wrap_options = textwrap::Options::new(DOC_WIDTH).break_words(false);
         knobs.push(Knob {
             constant: &knob.constant,
-            doc: textwrap::wrap(&doc_text(&knob.doc), wrap_options)
+            doc: textwrap::wrap(&doc_text(&doc), wrap_options)
                 .into_iter()
                 .map(String::from)
                 .collect(),

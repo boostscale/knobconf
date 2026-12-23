@@ -21,7 +21,7 @@ mod tests {
         assert_eq!(example::CACHE_MAX_BYTES.default_value(), i64::MIN);
         assert_eq!(example::CACHE_PATH.default_value(), "C:\\tmp\\\"cache\"\né");
         let keys: Vec<&str> = example::entries().iter().map(|entry| entry.key()).collect();
-        assert_eq!(keys.len(), 6);
+        assert_eq!(keys.len(), 10);
         assert_eq!(keys[0], "example.cache.enabled");
     }
 
@@ -121,6 +121,59 @@ mod tests {
             error.to_string(),
             "Invalid value 'MRU' for knob 'example.cache.mode', expected one of LRU, LFU, FIFO_2"
         );
+    }
+
+    #[test]
+    fn test_parse_checks_bounds() {
+        assert_eq!(example::POOL_THREADS.parse("1").unwrap(), 1);
+        assert_eq!(example::POOL_THREADS.parse("1023").unwrap(), 1023);
+        assert_eq!(example::POOL_IDLE_FRACTION.parse("1").unwrap(), 1.0);
+        assert_eq!(
+            example::POOL_OFFSET.parse("-9223372036854775807").unwrap(),
+            i64::MIN + 1
+        );
+        for (key, value) in [
+            ("pool.threads", "0"),
+            ("pool.threads", "1024"),
+            ("pool.idleFraction", "-0.0"),
+            ("pool.idleFraction", "1.5"),
+            ("pool.offset", "-9223372036854775808"),
+        ] {
+            assert!(
+                example::parse([(format!("example.{key}"), value)]).is_err(),
+                "{key} = {value}"
+            );
+        }
+    }
+
+    // Strings are as long as their Unicode code points: é is one code point in
+    // two UTF-8 bytes, and 😀 one in four bytes and two UTF-16 units.
+    #[test]
+    fn test_parse_checks_length_in_code_points() {
+        assert_eq!(example::POOL_NAME.parse("ab").unwrap(), "ab");
+        assert_eq!(example::POOL_NAME.parse("éé").unwrap(), "éé");
+        assert!(example::POOL_NAME.parse("é").is_err());
+        assert!(example::POOL_NAME.parse("😀").is_err());
+        let eight_emoji = "😀".repeat(8);
+        assert_eq!(example::POOL_NAME.parse(&eight_emoji).unwrap(), eight_emoji);
+        assert!(example::POOL_NAME.parse("abcdefghi").is_err());
+    }
+
+    #[test]
+    fn test_parse_names_the_failed_check() {
+        let error = example::POOL_THREADS.parse("1024").unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "Invalid value '1024' for knob 'example.pool.threads', expected a value < 1024"
+        );
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "Invalid value '0' for knob 'example.pool.threads', expected a value >= 1"
+    )]
+    fn test_set_panics_on_value_out_of_bounds() {
+        example::builder().set(&example::POOL_THREADS, 0);
     }
 
     #[test]

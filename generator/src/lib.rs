@@ -1,6 +1,7 @@
 //! Generates typed configuration entries for several languages from one spec.
 
 pub mod cargo;
+pub mod checks;
 mod cpp;
 mod java;
 mod rust;

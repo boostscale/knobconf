@@ -5,14 +5,14 @@ use std::path::PathBuf;
 use anyhow::{Context as _, Result};
 use serde::Serialize;
 
-use crate::Output;
 use crate::spec::{Spec, Value};
+use crate::{Lang, Output};
 
-const TEMPLATE: &str = include_str!("templates/cpp/Header.h.jinja");
+const TEMPLATE: &str = include_str!("Header.h.jinja");
 /// The part of the generated header that does not depend on the spec, before
 /// and after its knobs.
-const RUNTIME_HEAD: &str = include_str!("templates/cpp/RuntimeHead.h");
-const RUNTIME_TAIL: &str = include_str!("templates/cpp/RuntimeTail.h");
+const RUNTIME_HEAD: &str = include_str!("RuntimeHead.h");
+const RUNTIME_TAIL: &str = include_str!("RuntimeTail.h");
 
 #[derive(Serialize)]
 struct Context<'a> {
@@ -58,13 +58,7 @@ pub fn generate(spec: &Spec, spec_name: &str) -> Result<Output> {
                 "std::int32_t"
             }
             Value::Int64 { default } => {
-                // -9223372036854775808 is not a valid literal, because its
-                // positive part overflows before the minus applies.
-                args.push(if *default == i64::MIN {
-                    "INT64_MIN".to_string()
-                } else {
-                    default.to_string()
-                });
+                args.push(int64_literal(*default));
                 "std::int64_t"
             }
             Value::Double { default } => {
@@ -92,6 +86,20 @@ pub fn generate(spec: &Spec, spec_name: &str) -> Result<Output> {
             }
         };
         args.push(string_literal(&knob.doc));
+        if !knob.checks.is_empty() {
+            let checks: Vec<String> = knob
+                .checks
+                .iter()
+                .map(|check| {
+                    format!(
+                        "Check<{ty}>([](const {ty}& v) {{ return {}; }}, {})",
+                        check.condition(Lang::Cpp, knob.value.ty()),
+                        string_literal(&check.describe())
+                    )
+                })
+                .collect();
+            args.push(format!("{{{}}}", checks.join(",\n     ")));
+        }
         knobs.push(Knob {
             constant: &knob.constant,
             ty,
@@ -115,6 +123,16 @@ pub fn generate(spec: &Spec, spec_name: &str) -> Result<Output> {
         path: PathBuf::from(&options.header),
         content,
     })
+}
+
+/// Returns a C++ literal of `value`. -9223372036854775808 is not one, because
+/// its positive part overflows before the minus applies.
+fn int64_literal(value: i64) -> String {
+    if value == i64::MIN {
+        "INT64_MIN".to_string()
+    } else {
+        value.to_string()
+    }
 }
 
 /// Returns a C++ string literal of `s`. Bytes outside printable ASCII become

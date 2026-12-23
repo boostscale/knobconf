@@ -74,6 +74,22 @@ public class KnobsTest {
   }
 
   @Test
+  public void testSetChecksBounds() {
+    assertEquals(
+        8,
+        ExampleConfig.builder()
+            .set(ExampleConfig.POOL_THREADS, 8)
+            .build()
+            .get(ExampleConfig.POOL_THREADS));
+    IllegalArgumentException e =
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> ExampleConfig.builder().set(ExampleConfig.POOL_THREADS, 0));
+    assertEquals(
+        "Invalid value '0' for knob 'example.pool.threads', expected a value >= 1", e.getMessage());
+  }
+
+  @Test
   public void testToMapHoldsOnlySetValuesInSpecOrder() {
     Knobs knobs =
         ExampleConfig.builder()

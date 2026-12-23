@@ -7,12 +7,14 @@ use anyhow::{Context as _, Result, bail};
 use heck::ToUpperCamelCase;
 use serde::Serialize;
 
-use crate::Output;
+use crate::checks;
 use crate::spec::{Spec, Value};
+use crate::{Lang, Output};
 
-const TEMPLATE: &str = include_str!("templates/rust/Module.rs.jinja");
-/// The part of the generated module that does not depend on the spec.
-const RUNTIME: &str = include_str!("templates/rust/Runtime.rs");
+const TEMPLATE: &str = include_str!("Module.rs.jinja");
+/// The part of the generated module that does not depend on the spec. Not a
+/// module of this crate: its text is copied into each generated module.
+const RUNTIME: &str = include_str!("Runtime.rs");
 
 #[derive(Serialize)]
 struct Context<'a> {
@@ -48,7 +50,13 @@ struct Knob<'a> {
     key: String,
     /// The string form of the default, as a string literal.
     default: String,
+    /// The spec's doc, as a string literal.
     doc: String,
+    /// The doc of the static, with the bounds of the values, as a string
+    /// literal.
+    doc_comment: String,
+    /// The checks, as a slice expression.
+    checks: String,
 }
 
 pub fn generate(spec: &Spec, spec_name: &str) -> Result<Output> {
@@ -72,12 +80,28 @@ pub fn generate(spec: &Spec, spec_name: &str) -> Result<Output> {
                 (name.clone(), default.clone())
             }
         };
+        let checks: Vec<String> = knob
+            .checks
+            .iter()
+            .map(|check| {
+                format!(
+                    "Check::new(|v: &{ty}| {}, {})",
+                    check.condition(Lang::Rust, knob.value.ty()),
+                    string_literal(&check.describe())
+                )
+            })
+            .collect();
         knobs.push(Knob {
             constant: &knob.constant,
-            ty,
             key: string_literal(&knob.key),
             default: string_literal(&default),
             doc: string_literal(&knob.doc),
+            doc_comment: string_literal(&match checks::sentence(&knob.checks) {
+                Some(sentence) => format!("{} {sentence}", knob.doc),
+                None => knob.doc.clone(),
+            }),
+            checks: format!("&[{}]", checks.join(", ")),
+            ty,
         });
     }
     let content = crate::render(
