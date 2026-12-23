@@ -18,65 +18,93 @@ name: Publish Package
 
 on:
   workflow_dispatch:
+    inputs:
+      skip_cli_check:
+        description: Skip running each CLI binary on its own platform, such as when GitHub lacks runners of an architecture.
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.repository }}-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # Builds the CLI of every platform on one runner. cargo-zigbuild links each
+  # target with Zig, so no platform needs its own runner. Windows uses the GNU
+  # target, because Zig cannot link MSVC binaries; the binary needs only
+  # Windows' own DLLs either way.
   build-cli:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # A Python of its own, because Ubuntu's refuses pip installs, and
+      # cargo-zigbuild runs Zig with the python3 on the PATH.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install cargo-zigbuild and Zig
+        run: pip install cargo-zigbuild==0.25.1 ziglang==0.17.1
+      - name: Build CLI
+        run: |
+          set -euo pipefail
+          mkdir -p bin
+          # Builds the CLI of platform $1 for Rust target $2 into bin/.
+          build() {
+            rustup target add "$2"
+            cargo zigbuild --manifest-path generator/Cargo.toml --locked --release --target "$2"
+            exe="generator/target/$2/release/knobconf"
+            if [ -f "$exe.exe" ]; then exe="$exe.exe"; fi
+            cp "$exe" "bin/knobconf-$1.exe"
+          }
+          build linux-x86_64 x86_64-unknown-linux-musl
+          build linux-aarch_64 aarch64-unknown-linux-musl
+          build osx-x86_64 x86_64-apple-darwin
+          build osx-aarch_64 aarch64-apple-darwin
+          build windows-x86_64 x86_64-pc-windows-gnu
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cli
+          path: bin/knobconf-*.exe
+          if-no-files-found: error
+
+  # Runs each CLI binary on its own platform, so none is published untried,
+  # unless skip_cli_check is set. osx-x86_64 is not run, because the arm64
+  # macOS runner cannot be relied on to run it.
+  check-cli:
+    needs: build-cli
+    if: ${{ !inputs.skip_cli_check }}
     strategy:
       matrix:
         include:
           - platform: linux-x86_64
             runner: ubuntu-latest
-            target: x86_64-unknown-linux-musl
           - platform: linux-aarch_64
             runner: ubuntu-24.04-arm
-            target: aarch64-unknown-linux-musl
-          - platform: osx-x86_64
-            runner: macos-latest
-            target: x86_64-apple-darwin
           - platform: osx-aarch_64
             runner: macos-latest
-            target: aarch64-apple-darwin
           - platform: windows-x86_64
             runner: windows-latest
-            target: x86_64-pc-windows-msvc
-            # Links the C runtime in, so the binary needs no Visual C++
-            # Redistributable.
-            rustflags: -C target-feature=+crt-static
     runs-on: ${{ matrix.runner }}
     defaults:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
-      - name: Build CLI
-        env:
-          RUSTFLAGS: ${{ matrix.rustflags }}
-        run: |
-          rustup target add ${{ matrix.target }}
-          cargo build --manifest-path generator/Cargo.toml --locked --release --target ${{ matrix.target }}
-          exe=generator/target/${{ matrix.target }}/release/knobconf
-          if [ -f "$exe.exe" ]; then exe="$exe.exe"; fi
-          mkdir -p bin
-          cp "$exe" bin/knobconf-${{ matrix.platform }}.exe
-      # Skipped for osx-x86_64, which the arm64 macOS runner cannot be relied
-      # on to run.
-      - name: Check CLI runs
-        if: matrix.platform != 'osx-x86_64'
-        run: bin/knobconf-${{ matrix.platform }}.exe --version
-      - uses: actions/upload-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
-          name: cli-${{ matrix.platform }}
-          path: bin/knobconf-${{ matrix.platform }}.exe
-          if-no-files-found: error
+          name: cli
+          path: bin
+      # Artifacts lose the executable bit.
+      - name: Check CLI runs
+        run: |
+          chmod +x bin/knobconf-${{ matrix.platform }}.exe
+          bin/knobconf-${{ matrix.platform }}.exe --version
 
   # Publishes knobconf-maven-plugin, and knobconf-cli with the CLI binary of
   # each platform, to Maven Central.
   publish-java:
-    needs: build-cli
+    needs: [ build-cli, check-cli ]
+    # Also runs when check-cli was skipped, which would otherwise skip it.
+    if: ${{ !cancelled() && !failure() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -84,9 +112,8 @@ jobs:
         run: bash .github/workflows/scripts/check-version.sh
       - uses: actions/download-artifact@v4
         with:
-          pattern: cli-*
+          name: cli
           path: cli-bin
-          merge-multiple: true
       # The Maven plugin tests run the locally built CLI.
       - name: Build CLI
         run: cargo build --manifest-path generator/Cargo.toml --locked
@@ -129,15 +156,16 @@ jobs:
   # Packs knobconf-cmake.tar.gz, the CMake package that holds the CLI for each
   # platform.
   package-cpp:
-    needs: build-cli
+    needs: [ build-cli, check-cli ]
+    # Also runs when check-cli was skipped, which would otherwise skip it.
+    if: ${{ !cancelled() && !failure() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          pattern: cli-*
+          name: cli
           path: cli-bin
-          merge-multiple: true
       - name: Pack CMake package
         run: |
           set -euo pipefail
@@ -165,6 +193,8 @@ jobs:
   # release.
   github-release:
     needs: [ package-cpp, publish-rust, publish-java ]
+    # Also runs when check-cli was skipped, which would otherwise skip it.
+    if: ${{ !cancelled() && !failure() }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
