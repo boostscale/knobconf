@@ -34,8 +34,13 @@ class = "com.example.app.AppConfig"
 key = "app.threads"
 type = "int32"
 default = 4
+check = { gte = 1 }
 doc = "The number of worker threads."
 ```
+
+The optional `check` table limits a knob's values, here to at least 1. Numbers
+can be bounded with `gt`, `gte`, `lt` and `lte`, and strings by length with
+`min_len` and `max_len`. See [Checks](docs/spec.md#checks).
 
 ### C++
 
@@ -69,7 +74,8 @@ At run time:
 
 namespace config = app::config;
 
-config::Knobs knobs = config::parse(conf);   // Throws config::Error on an unknown key or an invalid value.
+config::Knobs knobs = config::parse(conf);   // Throws config::Error on an unknown key, an invalid value
+                                             // or one that fails a check, such as app.threads = 0.
 int32_t threads = knobs.get(config::THREADS);   // 4 if unset.
 
 config::Knobs updated = knobs.toBuilder().set(config::THREADS, 8).build();
@@ -107,7 +113,8 @@ mod config {
     include!(concat!(env!("OUT_DIR"), "/app_config.rs"));
 }
 
-let knobs = config::parse(&conf)?;             // Err on an unknown key or an invalid value.
+let knobs = config::parse(&conf)?;             // Err on an unknown key, an invalid value or one that
+                                               // fails a check, such as app.threads = 0.
 let threads: i32 = knobs.get(&config::THREADS);  // 4 if unset.
 
 let updated = knobs.to_builder().set(&config::THREADS, 8).build();
@@ -144,7 +151,8 @@ At run time:
 import com.example.app.AppConfig;
 import com.example.app.AppConfig.Knobs;
 
-Knobs knobs = AppConfig.parse(conf);           // Throws on an unknown key or an invalid value.
+Knobs knobs = AppConfig.parse(conf);           // Throws on an unknown key, an invalid value or one that
+                                               // fails a check, such as app.threads = 0.
 int threads = knobs.get(AppConfig.THREADS);    // 4 if unset.
 
 Knobs updated = knobs.toBuilder().set(AppConfig.THREADS, 8).build();
