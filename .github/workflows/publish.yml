@@ -138,6 +138,11 @@ jobs:
   # because crates.io keeps every version for good; snapshot users depend on
   # the crate from git instead.
   publish-rust:
+    # After the CLI binaries, because crates.io keeps a version for good, so the
+    # crate should not be published for a release whose binaries failed.
+    needs: [ build-cli, check-cli ]
+    # Also runs when check-cli was skipped, which would otherwise skip it.
+    if: ${{ !cancelled() && !failure() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
